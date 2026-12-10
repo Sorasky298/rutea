@@ -268,7 +268,7 @@ async function phMapsLoad(id){const st=PS[id],o=findAny(id);if(!st||!o)return;if
     else{st.mapsPid=p.id;st.maps=gallery(p,8,1200).map((x,i)=>Object.assign(x,{i}));if(!st.maps.length)st.mErr='Ese lugar no tiene fotos en Google Maps.';}}
   catch(e){st.mErr=/quota|RESOURCE_EXHAUSTED|429/i.test(e.message)?'Se llegó al tope diario de Google Maps (vuelve mañana). Mientras tanto usa Google Imágenes o Wikimedia.':'No se pudo cargar: '+e.message;}
   st.mBusy=false;if(phLive(id))st.draw();}
-function setCover(id,o2,msg){const s=findAny(id);if(!s)return;change(()=>{const x=findAny(id);Object.assign(x,{photo:o2.photo,photoSrc:o2.src,photoCredit:o2.credit||''});if(o2.src==='maps'){if(o2.pid)x.placeId=o2.pid;x.photoIdx=o2.i||0;}},msg||'Portada actualizada');const st=PS[id];if(st&&phLive(id))st.draw();}
+function setCover(id,o2,msg){const s=findAny(id);if(!s)return;change(()=>{const x=findAny(id);Object.assign(x,{photo:o2.photo,photoSrc:o2.src,photoCredit:o2.credit||'',pick:1,wf:2,pf:1});if(o2.src==='maps'){if(o2.pid)x.placeId=o2.pid;x.photoIdx=o2.i||0;}},msg||'Portada actualizada');const st=PS[id];if(st&&phLive(id))st.draw();}
 async function setWeb(id,u){u=cleanImgUrl(u);if(!u){toast('Eso no es un link de imagen');return;}toast('Comprobando la imagen…');
   if(!(await probeImg(u))){toast('Esa web no deja mostrar su imagen. Usa "Copiar Imagen" o "Subir Foto".');return;}
   let host='';try{host=new URL(u).hostname.replace(/^www\./,'');}catch(e){}setCover(id,{photo:u,src:'web',credit:host});}
@@ -305,12 +305,12 @@ async function photosAll(auto){if(photoBusy||(auto&&U.screen!=='trip'))return;co
   const skip=s=>!s||s.nomap||!hasPt(s)||['Traslado','Servicio','Descanso'].includes(s.cat);const all=[];
   t.days.forEach(d=>{const n=nightOf(d);if(n)all.push(n);});t.days.forEach(d=>d.stops.forEach(s=>{if(s.on)all.push(s);}));t.days.forEach(d=>{(d.nights||[]).forEach(n=>all.push(n));d.stops.forEach(s=>all.push(s));});
   const items=[...new Set(all)].filter(s=>!skip(s));
-  const A1=items.filter(s=>!safeUrl(s.photo)&&!s.wf),A2=hasKey()&&!photoCap?items.filter(s=>!s.placeId&&!s.pf&&(!safeUrl(s.photo)||s.photoSrc==='wm')):[];
+  const A1=items.filter(s=>!s.pick&&s.wf!==2&&(!safeUrl(s.photo)||s.photoSrc==='wm')),A2=hasKey()&&!photoCap?items.filter(s=>!s.pick&&!s.placeId&&!s.pf&&(!safeUrl(s.photo)||s.photoSrc==='wm')):[];
   if(!A1.length&&!A2.length){if(!auto)toast('Todo tiene foto');return;}
   photoBusy=true;let n1=0,n2=0;
   /* 1) Wikimedia: gratis y sin tope, llena todo de inmediato */
   for(let k=0;k<A1.length;k+=4){if(T()!==t)break;
-    await Promise.all(A1.slice(k,k+4).map(async s=>{try{const x=await bestWiki(s);s.wf=1;if(x&&!safeUrl(s.photo)){s.photo=x.url;s.photoSrc='wm';s.photoCredit=x.credit;n1++;}}catch(e){}}));
+    await Promise.all(A1.slice(k,k+4).map(async s=>{try{const x=await bestWiki(s);s.wf=2;const mine=!safeUrl(s.photo)||s.photoSrc==='wm';if(x&&mine){if(s.photo!==x.url)n1++;s.photo=x.url;s.photoSrc='wm';s.photoCredit=x.credit;}else if(mine&&s.photoSrc==='wm'){s.photo='';s.photoSrc='';}}catch(e){}}));
     if(n1&&k%16===12){touch();render({keep:true});}}
   if(n1){touch();render({keep:true});}
   /* 2) Google Maps: la foto del lugar exacto, hasta el tope diario */

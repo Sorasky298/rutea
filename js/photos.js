@@ -38,7 +38,9 @@ export async function wikiPhotos(s,n,query){
   return out.slice(0,n);}
 
 /* Mejor foto automática (solo si es confiable) */
-export async function bestWiki(s){const l=await wikiPhotos(s,6);const x=l.find(p=>p.hit>0||(p.near!=null&&p.near<1.5));return x||null;}
+export async function bestWiki(s){const l=await wikiPhotos(s,10);const kw=words(s.q||s.n),need=kw.length<=2?kw.length:Math.ceil(kw.length*.6);
+  const food=/Antojo|Comida|Restaurante|Mercado/i.test(s.cat||'');
+  const x=l.find(p=>need>0&&p.hit>=need&&(p.near==null||p.near<15))||(!food&&l.find(p=>p.hit==null&&p.near!=null&&p.near<0.8));return x||null;}
 
 /* Google Imágenes: búsqueda abierta en el navegador */
 export function gImagesUrl(q){return 'https://www.google.com/search?tbm=isch&q='+encodeURIComponent(q);}
