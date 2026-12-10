@@ -1,9 +1,9 @@
-import {S,setHooks,hist,trip,plan,planId,plansOf,trips,change,undo,touch,openTrip,closeTrip,createTrip,newScenario,useScenario,renameScenario,deleteScenario,deleteTrip,importTrip,newEmptyTrip,initFirebase,login,loginWithIdToken,logout,photoPut,fbReady,saveSettings,snapshotAll,restoreAll} from './store.js?v=9';
-import {CATS,CAT,DAYC,catOf,clone,esc,safeUrl,uid,toMin,fmt,dur,DOW,MON,dateOf,dlabel,isoOf,hasPt,hav,gmapsQ,parseCoords,nightOf,toOf,fromOf,drivePts,routeKey,routeOk,calc,stopTimes,statusOf,lvlColor,lvlIcon,budget,money,money2,dirUrl,newDay} from './core.js?v=9';
-import {wikiPhotos,bestWiki,gImagesUrl,cleanImgUrl,probeImg,shrink,readClip,SRCN} from './photos.js?v=9';
-import {G,hasKey,loadMaps,searchPlaces,placeById,placeCache,gallery,photoUrl,mapsErr,computeRoute,decode,makeMap,marker,line,fit} from './gmaps.js?v=9';
-import {ask,aiReady} from './ai.js?v=9';
-import {APP_NAME,GOOGLE_CLIENT_ID} from './config.js?v=9';
+import {S,setHooks,hist,trip,plan,planId,plansOf,trips,change,undo,touch,openTrip,closeTrip,createTrip,newScenario,useScenario,renameScenario,deleteScenario,deleteTrip,importTrip,newEmptyTrip,initFirebase,login,loginWithIdToken,logout,photoPut,fbReady,saveSettings,snapshotAll,restoreAll} from './store.js?v=10';
+import {CATS,CAT,DAYC,catOf,clone,esc,safeUrl,uid,toMin,fmt,dur,DOW,MON,dateOf,dlabel,isoOf,hasPt,hav,gmapsQ,parseCoords,nightOf,toOf,fromOf,drivePts,routeKey,routeOk,calc,stopTimes,statusOf,lvlColor,lvlIcon,budget,money,money2,dirUrl,newDay} from './core.js?v=10';
+import {wikiPhotos,bestWiki,gImagesUrl,cleanImgUrl,probeImg,shrink,readClip,SRCN} from './photos.js?v=10';
+import {G,hasKey,loadMaps,searchPlaces,placeById,placeCache,gallery,photoUrl,mapsErr,computeRoute,decode,makeMap,marker,line,fit} from './gmaps.js?v=10';
+import {ask,aiReady} from './ai.js?v=10';
+import {APP_NAME,GOOGLE_CLIENT_ID} from './config.js?v=10';
 const $=id=>document.getElementById(id);
 const U={screen:S.tripId?'trip':'home',view:'dia',day:0,mapDay:null,exp:{q:'',cat:'Miradores',res:[],busy:false,err:'',near:null},chat:[],aiBusy:false,steps:[],draft:'',sheet:null,rseg:'viaje',allPlaces:false};
 const MOB=()=>!matchMedia('(min-width:1000px)').matches;
@@ -183,7 +183,7 @@ async function withGallery(o,draw){const cov=safeUrl(o&&o.photo),key=o&&o.id;let
   const base=cov?[{url:cov,credit:o.photoCredit||SRCN[o.photoSrc]||''}]:[];
   const merged=()=>{const seen=new Set(),out=[];[...base,...mp,...wk].forEach(x=>{if(x&&x.url&&!seen.has(x.url)){seen.add(x.url);out.push(x);}});return out;};
   const live=()=>U.sheet&&U.sheet.id===key;draw(base);
-  const jobs=[wikiPhotos(o,10).then(l=>{wk=l.map(x=>({url:x.url,credit:x.credit}));if(live())draw(merged(),pl);}).catch(()=>{})];
+  const noWiki=/Servicio|Traslado|Descanso|Antojo|Comida/.test(o&&o.cat||'');const jobs=[noWiki?Promise.resolve():wikiPhotos(o,12).then(l=>{wk=l.filter(x=>x.hit>0||(x.near!=null&&x.near<0.6)).map(x=>({url:x.url,credit:x.credit}));if(live())draw(merged(),pl);}).catch(()=>{})];
   if(o&&o.placeId&&hasKey())jobs.push(placeById(o.placeId).then(p=>{pl=p;const skip=(!o.photoSrc||o.photoSrc==='maps')?(o.photoIdx||0):-1;mp=gallery(p,6,1200).filter((x,k)=>k!==skip);if(live())draw(merged(),pl);}).catch(()=>{}));
   await Promise.all(jobs);}
 function openStop(id){let f=findStop(id);if(!f)return;const draw=(g,p)=>{f=findStop(id);if(!f)return closeSheet();const {s,i,d,k}=f,t=T();

@@ -1,5 +1,5 @@
 /* Google Maps Platform: mapa, lugares con fotos, rutas reales y peajes */
-import {MAPS_KEY,MAP_ID} from './config.js?v=9';
+import {MAPS_KEY,MAP_ID} from './config.js?v=10';
 export const G={ok:false,err:null,lib:{}};
 export const hasKey=()=>!!MAPS_KEY;
 let loading=null;

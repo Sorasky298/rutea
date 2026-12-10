@@ -3,7 +3,7 @@
    - Google Imágenes: Google no ofrece una API abierta para esto, así que se abre la búsqueda
      y la foto elegida se trae con "Pegar" (link o imagen copiada) o "Subir"
    - Google Maps (Places) vive en gmaps.js */
-import {hav} from './core.js?v=9';
+import {hav} from './core.js?v=10';
 const WM='https://commons.wikimedia.org/w/api.php';
 const strip=h=>String(h||'').replace(/<[^>]*>/g,'').replace(/\s+/g,' ').trim();
 const BAD=/(\bmap\b|\bmapa\b|\bcarte\b|\bplan\b|logo|blason|coat of arms|\bflag\b|drapeau|diagram|\.svg|signature|panneau|\bicon|locator|location map|relief map|plaque)/i;
