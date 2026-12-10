@@ -5,7 +5,9 @@ export const DAYC=['#e4572e','#2d6cdf','#1f8a5b','#9b4dca','#d18a1f','#0f9fb0','
 export const catOf=s=>CAT[s&&s.cat]||['📍','#556270'];
 export const clone=o=>JSON.parse(JSON.stringify(o));
 export const esc=s=>String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');
-export const safeUrl=u=>{u=String(u||'');return /^https:\/\//i.test(u)?u:'';};
+/* Fotos subidas por el usuario: id → imagen (se rellenan desde el dispositivo y tu cuenta) */
+export const PH={};
+export const safeUrl=u=>{u=String(u||'');if(u.startsWith('up:'))return PH[u.slice(3)]||'';return /^https:\/\//i.test(u)?u:'';};
 export const uid=p=>(p||'x')+'-'+Date.now().toString(36)+Math.random().toString(36).slice(2,7);
 export const toMin=t=>{if(!t)return 0;const [h,m]=String(t).split(':').map(Number);return (h||0)*60+(m||0);};
 export const fmt=m=>{m=Math.round(m||0);const d=Math.floor(m/1440);const mm=((m%1440)+1440)%1440;return String(Math.floor(mm/60)).padStart(2,'0')+':'+String(mm%60).padStart(2,'0')+(d>0?' +'+d+'d':'');};

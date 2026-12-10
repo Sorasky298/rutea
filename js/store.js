@@ -1,6 +1,6 @@
 /* Estado: viajes, escenarios, ajustes; guardado local + Firebase (login con Google) */
 import {FIREBASE} from './config.js';
-import {clone,uid,newTrip} from './core.js';
+import {clone,uid,newTrip,PH} from './core.js';
 const LKEY='rutea_v1';
 export const S={user:null,plans:{},active:{},tripId:null,settings:{aiProvider:'gemini',geminiKey:'',claudeKey:'',geminiModel:'gemini-flash-lite-latest',claudeModel:'claude-sonnet-5-5',theme:'auto'},sync:{mode:'local',msg:'En Este Dispositivo'},ready:false};
 let hooks={render:()=>{},routes:()=>{}};export const setHooks=h=>Object.assign(hooks,h);
@@ -15,6 +15,11 @@ export const trip=()=>{const p=plan();return p?p.trip:null;};
 function saveLocal(){try{localStorage.setItem(LKEY,JSON.stringify({plans:S.plans,active:S.active,tripId:S.tripId,settings:S.settings,uidLocal:S.user?S.user.uid:null}));}catch(e){}}
 function loadLocal(){try{const x=JSON.parse(localStorage.getItem(LKEY));if(x){S.plans=x.plans||{};S.active=x.active||{};S.tripId=x.tripId||null;Object.assign(S.settings,x.settings||{});}}catch(e){}}
 export function saveSettings(patch){Object.assign(S.settings,patch||{});saveLocal();if(fb.db&&S.user)fb.setDoc(fb.doc(fb.db,'users',S.user.uid),{settings:S.settings,updated:Date.now()},{merge:true}).catch(()=>{});}
+/* ---------- Fotos subidas (en el dispositivo y en tu cuenta) ---------- */
+const PKEY='rutea_ph';try{Object.assign(PH,JSON.parse(localStorage.getItem(PKEY))||{});}catch(e){}
+function savePH(){try{localStorage.setItem(PKEY,JSON.stringify(PH));}catch(e){}}
+function pushPH(id){if(fb.db&&S.user)fb.setDoc(fb.doc(fb.db,'users',S.user.uid,'photos',id),{d:PH[id],t:Date.now()}).catch(()=>{});}
+export function photoPut(data){const id=uid('up');PH[id]=data;savePH();pushPH(id);return 'up:'+id;}
 /* ---------- Cambios con deshacer ---------- */
 export function touch(id){id=id||planId();const p=S.plans[id];if(!p)return;p.updated=Date.now();p.touched=true;saveLocal();queuePush(id);}
 export function change(fn,msg){const t=trip();if(!t)return;hist.push(JSON.stringify(t));if(hist.length>60)hist.shift();fn(t);touch();hooks.routes();hooks.render({keep:true,toast:msg});}
@@ -33,7 +38,7 @@ export function deleteTrip(tid){plansOf(tid).forEach(([id])=>{delete S.plans[id]
 export function importTrip(t,name){if(!t||!Array.isArray(t.days))throw new Error('No es un viaje válido');if(name)t.name=name;return createTrip(t);}
 export function newEmptyTrip(name,date,n,origin){return createTrip(newTrip(name,date,n,origin));}
 /* ---------- Firebase ---------- */
-const fb={};let pushT={},unsub=null;
+const fb={};let pushT={},unsub=null,punsub=null;
 export const fbReady=()=>!!FIREBASE.apiKey;
 function setSync(mode,msg){S.sync={mode,msg};const el=document.getElementById('sync');if(el){el.className='sync '+mode;el.title=msg;}}
 function queuePush(id){if(!fb.db||!S.user)return;clearTimeout(pushT[id]);pushT[id]=setTimeout(()=>push(id),900);}
@@ -51,7 +56,7 @@ export async function initFirebase(){
   Object.assign(fb,{doc:F.doc,setDoc:F.setDoc,deleteDoc:F.deleteDoc,getDoc:F.getDoc,collection:F.collection,onSnapshot:F.onSnapshot});
   Au.getRedirectResult(fb.auth).catch(()=>{});
   Au.onAuthStateChanged(fb.auth,async u=>{
-    if(unsub){unsub();unsub=null;}
+    if(unsub){unsub();unsub=null;}if(punsub){punsub();punsub=null;}
     S.user=u?{uid:u.uid,name:u.displayName,email:u.email,photo:u.photoURL}:null;
     if(!u){setSync('local','En Este Dispositivo');S.ready=true;hooks.render({});return;}
     setSync('busy','Sincronizando…');
@@ -65,6 +70,11 @@ export async function initFirebase(){
       setSync(snap.metadata.fromCache?'busy':'ok',snap.metadata.fromCache?'Sincronizando…':'Sincronizado');
       S.ready=true;if(changed||first)hooks.render({keep:true});
     },()=>setSync('warn','Sin conexión: guardado en este dispositivo'));
+    let pfirst=true;
+    punsub=fb.onSnapshot(fb.collection(fb.db,'users',u.uid,'photos'),snap=>{let ch=false;const rem=new Set();
+      snap.forEach(d=>{rem.add(d.id);if(!PH[d.id]&&d.data().d){PH[d.id]=d.data().d;ch=true;}});
+      if(pfirst&&!snap.metadata.fromCache){pfirst=false;Object.keys(PH).forEach(k=>{if(!rem.has(k))pushPH(k);});}
+      if(ch){savePH();hooks.render({keep:true});}},()=>{});
     hooks.render({});
   });
 }

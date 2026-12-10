@@ -1,6 +1,7 @@
-import {S,setHooks,hist,trip,plan,planId,plansOf,trips,change,undo,touch,openTrip,closeTrip,createTrip,newScenario,useScenario,renameScenario,deleteScenario,deleteTrip,importTrip,newEmptyTrip,initFirebase,login,loginWithIdToken,logout,fbReady,saveSettings,snapshotAll,restoreAll} from './store.js';
+import {S,setHooks,hist,trip,plan,planId,plansOf,trips,change,undo,touch,openTrip,closeTrip,createTrip,newScenario,useScenario,renameScenario,deleteScenario,deleteTrip,importTrip,newEmptyTrip,initFirebase,login,loginWithIdToken,logout,photoPut,fbReady,saveSettings,snapshotAll,restoreAll} from './store.js';
 import {CATS,CAT,DAYC,catOf,clone,esc,safeUrl,uid,toMin,fmt,dur,DOW,MON,dateOf,dlabel,isoOf,hasPt,hav,gmapsQ,parseCoords,nightOf,toOf,fromOf,drivePts,routeKey,routeOk,calc,stopTimes,statusOf,lvlColor,lvlIcon,budget,money,money2,dirUrl,newDay} from './core.js';
-import {G,hasKey,loadMaps,searchPlaces,placeById,placeCache,gallery,mapsErr,computeRoute,decode,makeMap,marker,line,fit} from './gmaps.js';
+import {wikiPhotos,bestWiki,gImagesUrl,cleanImgUrl,probeImg,shrink,readClip,SRCN} from './photos.js';
+import {G,hasKey,loadMaps,searchPlaces,placeById,placeCache,gallery,photoUrl,mapsErr,computeRoute,decode,makeMap,marker,line,fit} from './gmaps.js';
 import {ask,aiReady} from './ai.js';
 import {APP_NAME,GOOGLE_CLIENT_ID} from './config.js';
 const $=id=>document.getElementById(id);
@@ -10,10 +11,10 @@ const MOB=()=>!matchMedia('(min-width:1000px)').matches;
 let tt;function toast(m,undoBtn){const t=$('toast');t.innerHTML='<span>'+esc(m)+'</span>'+(undoBtn?'<button data-act="undo">Deshacer</button>':'');t.hidden=false;clearTimeout(tt);tt=setTimeout(()=>t.hidden=true,undoBtn?4500:2400);}
 function theme(){const th=S.settings.theme||'auto',dark=th==='dark'||(th==='auto'&&matchMedia('(prefers-color-scheme: dark)').matches);document.documentElement.dataset.theme=dark?'dark':'light';document.querySelector('meta[name=theme-color]').content=dark?'#0b1118':'#f4f2ee';}
 const sw=(on,attrs,label)=>'<button class="sw" role="switch" aria-checked="'+(!!on)+'" aria-label="'+esc(label||'Incluir')+'" '+attrs+'></button>';
-const img=(o,emoji)=>{const u=safeUrl(o&&o.photo);return u?'<img src="'+esc(u)+'" alt="" loading="lazy" decoding="async"'+(o.placeId?' data-pid="'+esc(o.placeId)+'"':'')+' style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover">':'<span>'+(emoji||'📍')+'</span>';};
+const img=(o,emoji)=>{const u=safeUrl(o&&o.photo);return u?'<img src="'+esc(u)+'" alt="" loading="lazy" decoding="async"'+(o.placeId&&(!o.photoSrc||o.photoSrc==='maps')?' data-pid="'+esc(o.placeId)+'"':'')+' style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover">':'<span>'+(emoji||'📍')+'</span>';};
 const bgOf=o=>{const c=catOf(o);return safeUrl(o&&o.photo)?'':'background:linear-gradient(135deg,'+c[1]+','+c[1]+'aa)';};
 const T=()=>trip();
-function dayPhoto(i){const t=T(),d=t.days[i],n=nightOf(d);if(n&&n.photo)return n;const s=d.stops.find(x=>x.on&&x.photo&&x.atDest)||d.stops.find(x=>x.on&&x.photo)||d.stops.find(x=>x.photo);return s||(d.end&&d.end.photo?d.end:null);}
+function dayPhoto(i){const t=T(),d=t.days[i],n=nightOf(d),P=x=>x&&safeUrl(x.photo);if(P(n))return n;const s=d.stops.find(x=>x.on&&P(x)&&x.atDest)||d.stops.find(x=>x.on&&P(x))||d.stops.find(P);return s||(P(d.end)?d.end:null);}
 /* ---------- Render ---------- */
 function render(o){o=o||{};theme();const y=window.scrollY;
   const app=$('app');
@@ -35,7 +36,7 @@ function viewHome(){const ts=trips();
   let h='<div class="scr"><div class="hello row sp nw"><div><div class="mut b">'+esc(APP_NAME)+'</div><h1>Mis Viajes</h1></div><button class="ib" data-act="settings" aria-label="Ajustes">⚙️</button></div>';
   if(fbReady()&&!S.user)h+='<div class="pad" style="margin:8px 0 16px"><div class="card row sp nw"><div><b>Entra Con Google</b><div class="sm mut">Tus viajes en el celular y la PC, siempre iguales.</div></div><div class="gsi" style="min-height:40px"></div></div></div>';
   h+='<div class="pad"><div class="tgrid">';
-  ts.forEach(x=>{const p=Object.values(S.plans).find(q=>q.tripId===x.tripId);const t=p.trip;let ph=null;for(let i=0;i<t.days.length&&!ph;i++){const d=t.days[i];const n=nightOf(d);if(n&&n.photo)ph=n.photo;else{const s=d.stops.find(z=>z.photo);if(s)ph=s.photo;}}
+  ts.forEach(x=>{const p=Object.values(S.plans).find(q=>q.tripId===x.tripId);const t=p.trip;let ph=null;for(let i=0;i<t.days.length&&!ph;i++){const d=t.days[i];const n=nightOf(d);if(n&&safeUrl(n.photo))ph=safeUrl(n.photo);else{const s=d.stops.find(z=>safeUrl(z.photo));if(s)ph=safeUrl(s.photo);}}
     h+='<div class="tcard" data-act="open" data-id="'+esc(x.tripId)+'" role="button" tabindex="0">'+(ph?'<img src="'+esc(ph)+'" alt="" loading="lazy" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover">':'')+'<div class="in"><div class="row" style="margin-bottom:6px"><span class="chip k">'+t.days.length+' días</span><span class="chip k">'+dlabel(dateOf(t,0))+'</span></div><h2>'+esc(t.name)+'</h2></div></div>';});
   h+='<button class="tcard new" data-act="newTrip"><div style="text-align:center"><div style="font-size:40px">＋</div><b>Nuevo Viaje</b><div class="sm mut">O importa uno</div></div></button></div></div></div>';
   return h;}
@@ -87,7 +88,7 @@ async function placeMaps(){
   if(ms){if(!MP.miniEl){MP.miniEl=document.createElement('div');MP.miniEl.style.cssText='width:100%;height:100%';MP.mini=makeMap(MP.miniEl,{gestureHandling:'cooperative'});}if($('miniSlot')){$('miniSlot').appendChild(MP.miniEl);drawMini();}}
 }
 const pathOf=(t,i)=>{const d=t.days[i];return routeOk(t,i)&&d.route.poly?decode(d.route.poly):drivePts(t,i).map(p=>({lat:+p.lat,lng:+p.lng}));};
-const photoMk=(s,off)=>'<div class="mkp'+(off?' off':'')+'" style="'+(s.photo?'background-image:url(\''+esc(s.photo)+'\')':'background:'+catOf(s)[1])+'">'+(s.photo?'':catOf(s)[0])+'</div>';
+const photoMk=(s,off)=>'<div class="mkp'+(off?' off':'')+'" style="'+(safeUrl(s.photo)?'background-image:url(\''+esc(safeUrl(s.photo))+'\')':'background:'+catOf(s)[1])+'">'+(safeUrl(s.photo)?'':catOf(s)[0])+'</div>';
 function drawMini(){const t=T(),i=U.day,m=MP.mini;clearOv('mini');const col=DAYC[i%DAYC.length],path=pathOf(t,i),pts=[];
   if(path.length>1)MP.ov.mini.push(...line(m,path,col,5));path.forEach(p=>pts.push(p));
   const c=calc(t,i);c.d.stops.filter(hasPt).forEach(s=>{MP.ov.mini.push(marker(m,s,photoMk(s,!s.on),s.on?50:10,()=>openStop(s.id)));if(s.on)pts.push(s);});
@@ -178,10 +179,17 @@ function closeSheet(){$('sheet').innerHTML='';document.body.style.overflow='';U.
 const findStop=id=>{const t=T();for(let i=0;i<t.days.length;i++){const k=t.days[i].stops.findIndex(s=>s.id===id);if(k>=0)return {i,k,d:t.days[i],s:t.days[i].stops[k]};}return null;};
 function galHtml(o,list,title,sub,emoji){const g=list&&list.length?list:(o&&o.photo?[{url:o.photo,credit:''}]:[]);
   return '<div class="gwrap"><button class="ib x glass" data-act="closeSheet" aria-label="Cerrar" style="background:rgba(0,0,0,.35);color:#fff">✕</button>'+(g.length>1?'<span class="chip k cnt">'+g.length+' fotos ›</span>':'')+'<div class="gal">'+(g.length?g.map(x=>'<div class="g"><img src="'+esc(x.url)+'" alt="" loading="lazy" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover">'+(x.credit?'<span>Foto: '+esc(x.credit)+'</span>':'')+'</div>').join(''):'<div class="g ph-empty" style="'+bgOf(o)+'">'+(emoji||'📍')+'</div>')+'</div><div class="ttl"><div class="xs b" style="opacity:.85">'+esc(sub||'')+'</div><h2>'+esc(title)+'</h2></div></div>';}
-async function withGallery(o,draw){draw([]);if(o&&o.placeId&&hasKey()){try{const p=await placeById(o.placeId);const g=gallery(p,10,1200);if(U.sheet&&U.sheet.pid===o.placeId)draw(g,p);}catch(e){}}}
+async function withGallery(o,draw){const cov=safeUrl(o&&o.photo),key=o&&o.id;let mp=[],wk=[],pl;
+  const base=cov?[{url:cov,credit:o.photoCredit||SRCN[o.photoSrc]||''}]:[];
+  const merged=()=>{const seen=new Set(),out=[];[...base,...mp,...wk].forEach(x=>{if(x&&x.url&&!seen.has(x.url)){seen.add(x.url);out.push(x);}});return out;};
+  const live=()=>U.sheet&&U.sheet.id===key;draw(base);
+  const jobs=[wikiPhotos(o,10).then(l=>{wk=l.map(x=>({url:x.url,credit:x.credit}));if(live())draw(merged(),pl);}).catch(()=>{})];
+  if(o&&o.placeId&&hasKey())jobs.push(placeById(o.placeId).then(p=>{pl=p;const skip=(!o.photoSrc||o.photoSrc==='maps')?(o.photoIdx||0):-1;mp=gallery(p,6,1200).filter((x,k)=>k!==skip);if(live())draw(merged(),pl);}).catch(()=>{}));
+  await Promise.all(jobs);}
 function openStop(id){let f=findStop(id);if(!f)return;const draw=(g,p)=>{f=findStop(id);if(!f)return closeSheet();const {s,i,d,k}=f,t=T();
   let h=galHtml(s,g,s.n,'Día '+(i+1)+' · '+(s.cat||''),catOf(s)[0])+'<div class="sb">';
   h+='<div class="row sp nw"><div class="row">'+(s.rating?'<span class="chip">★ '+s.rating+(s.ratingN?' · '+s.ratingN:'')+'</span>':'')+(s.atDest?'<span class="chip b">En Destino</span>':'<span class="chip">En Ruta</span>')+(+s.cost?'<span class="chip a">'+money(t,s.cost)+'</span>':'')+'</div><div class="row nw"><span class="sm b">'+(s.on?'En El Plan':'Opción')+'</span>'+sw(s.on,'data-act="toggle" data-id="'+esc(s.id)+'"')+'</div></div>';
+  h+='<button class="btn blk phbtn" data-act="photos" data-id="'+esc(s.id)+'">📷 Elegir Foto · Google Imágenes, Maps, Wikimedia</button>';
   if(s.warn)h+='<div class="status w"><span>⚠️</span><div>'+esc(s.warn)+'</div></div>';
   if(s.d||(p&&p.summary))h+='<p style="margin:0">'+esc(s.d||p.summary)+'</p>';
   if((s.acts||[]).length||s.when)h+='<div class="box2">'+((s.acts||[]).length?'<div class="xs mut b">QUÉ HACER</div><ul class="do">'+s.acts.map(a=>'<li>'+esc(a)+'</li>').join('')+'</ul>':'')+(s.when?'<div style="margin-top:8px"><span class="xs mut b">MEJOR MOMENTO</span><div>'+esc(s.when)+'</div></div>':'')+'</div>';
@@ -197,7 +205,7 @@ function openStop(id){let f=findStop(id);if(!f)return;const draw=(g,p)=>{f=findS
 function openNight(id){const t=T(),d=t.days[U.day],n=(d.nights||[]).find(x=>x.id===id);if(!n)return;
   const draw=(g)=>{const nn=(T().days[U.day].nights||[]).find(x=>x.id===id);if(!nn)return closeSheet();const sel=T().days[U.day].night===id;
     let h=galHtml(nn,g,nn.n,'Pernocte · Día '+(U.day+1),'🛏️')+'<div class="sb"><div class="row"><span class="chip '+(+nn.price?'a':'g')+'">'+(+nn.price?money2(t,nn.price):'Gratis')+'</span>'+(nn.rating?'<span class="chip">★ '+nn.rating+'</span>':'')+(nn.checkin?'<span class="chip b">Desde '+esc(nn.checkin)+'</span>':'')+(nn.latest?'<span class="chip y">Antes De '+esc(nn.latest)+'</span>':'')+'</div>'+(nn.d?'<p style="margin:0">'+esc(nn.d)+'</p>':'')+
-    '<button class="btn '+(sel?'grn':'pri')+' blk" data-act="pickNight" data-id="'+esc(nn.id)+'">'+(sel?'✓ Aquí Duermen':'Dormir Aquí')+'</button><div class="acts">'+(hasPt(nn)?'<a class="btn" href="'+esc(safeUrl(nn.gmaps)||gmapsQ(nn.lat,nn.lng))+'" target="_blank" rel="noopener">📍 Maps</a>':'')+(safeUrl(nn.url)?'<a class="btn" href="'+esc(safeUrl(nn.url))+'" target="_blank" rel="noopener">🔗 Fuente</a>':'')+(hasPt(nn)?'<a class="btn" href="'+esc('https://park4night.com/en/search?lat='+nn.lat+'&lng='+nn.lng)+'" target="_blank" rel="noopener">🚐 Park4night</a>':'')+'</div><label class="f">Precio Por Noche<input type="number" step="0.5" data-ch="nightPrice" data-id="'+esc(nn.id)+'" value="'+esc(nn.price||0)+'"></label><button class="btn dan blk" data-act="delNight" data-id="'+esc(nn.id)+'">Quitar Opción</button></div>';
+    '<button class="btn blk phbtn" data-act="photos" data-id="'+esc(nn.id)+'">📷 Elegir Foto · Google Imágenes, Maps, Wikimedia</button><button class="btn '+(sel?'grn':'pri')+' blk" data-act="pickNight" data-id="'+esc(nn.id)+'">'+(sel?'✓ Aquí Duermen':'Dormir Aquí')+'</button><div class="acts">'+(hasPt(nn)?'<a class="btn" href="'+esc(safeUrl(nn.gmaps)||gmapsQ(nn.lat,nn.lng))+'" target="_blank" rel="noopener">📍 Maps</a>':'')+(safeUrl(nn.url)?'<a class="btn" href="'+esc(safeUrl(nn.url))+'" target="_blank" rel="noopener">🔗 Fuente</a>':'')+(hasPt(nn)?'<a class="btn" href="'+esc('https://park4night.com/en/search?lat='+nn.lat+'&lng='+nn.lng)+'" target="_blank" rel="noopener">🚐 Park4night</a>':'')+'</div><label class="f">Precio Por Noche<input type="number" step="0.5" data-ch="nightPrice" data-id="'+esc(nn.id)+'" value="'+esc(nn.price||0)+'"></label><button class="btn dan blk" data-act="delNight" data-id="'+esc(nn.id)+'">Quitar Opción</button></div>';
     const sh=document.querySelector('.sheet');if(sh&&U.sheet&&U.sheet.type==='night'&&U.sheet.id===id){const sc=sh.scrollTop;sh.innerHTML=h;sh.scrollTop=sc;}else sheet(h,{type:'night',id,pid:n.placeId,refresh:()=>draw(U.sheet.g||[])});U.sheet.g=g;};
   withGallery(n,draw);}
 function openPlace(id){const o=placeCache[id];if(!o)return;const t=T();
@@ -225,6 +233,63 @@ let gsiP=null;
 function gsiLoad(){if(gsiP)return gsiP;gsiP=new Promise(res=>{const sc=document.createElement('script');sc.src='https://accounts.google.com/gsi/client';sc.async=true;sc.onload=()=>{try{google.accounts.id.initialize({client_id:GOOGLE_CLIENT_ID,callback:async r=>{try{await loginWithIdToken(r.credential);closeSheet();toast('Sesión iniciada');}catch(e){toast('No se pudo entrar: '+(e.code||e.message));}},ux_mode:'popup',auto_select:false,itp_support:true,use_fedcm_for_button:false});res(true);}catch(e){res(false);}};sc.onerror=()=>res(false);document.head.appendChild(sc);});return gsiP;}
 async function gsiRender(){const els=[...document.querySelectorAll('.gsi')].filter(e=>!e.dataset.done);if(!els.length||S.user||!fbReady())return;if(!(await gsiLoad()))return;
   els.forEach(el=>{el.dataset.done='1';try{google.accounts.id.renderButton(el,{type:'standard',theme:document.documentElement.dataset.theme==='dark'?'filled_black':'outline',size:'large',shape:'pill',text:'signin_with',locale:'es'});}catch(e){el.innerHTML='<button class="btn pri s" data-act="login">Entrar</button>';}});}
+
+/* ---------- Elegir foto: Google Imágenes, Google Maps, Wikimedia o tu propia foto ---------- */
+const findAny=id=>{const f=findStop(id);if(f)return f.s;const t=T();if(!t)return null;for(const d of t.days){const n=(d.nights||[]).find(x=>x.id===id);if(n)return n;}return null;};
+const PS={};
+function openPhotos(id){const o=findAny(id);if(!o)return;
+  const st=PS[id]||(PS[id]={q:String(o.q||o.n||'').replace(/\(.*?\)/g,' ').replace(/\s+/g,' ').trim(),maps:null,wiki:null,mErr:'',wBusy:false,mBusy:false,custom:false});
+  const draw=()=>{const s=findAny(id);if(!s)return closeSheet();const cur=safeUrl(s.photo);
+    const grid=(list,src)=>'<div class="phgrid">'+list.map((x,k)=>'<button class="phi'+(cur&&x.url===cur?' sel':'')+'" data-act="phPick" data-id="'+esc(id)+'" data-src="'+src+'" data-k="'+k+'" aria-label="Usar esta foto"><img src="'+esc(x.url)+'" alt="" loading="lazy" referrerpolicy="no-referrer">'+(cur&&x.url===cur?'<span class="ok">✓</span>':'')+'</button>').join('')+'</div>';
+    let h='<div class="grab"></div><div class="hd2"><h2>Elegir Foto</h2><button class="ib" data-act="closeSheet" aria-label="Cerrar">✕</button></div><div class="sb">';
+    h+='<div class="phcur">'+(cur?'<img src="'+esc(cur)+'" alt="" referrerpolicy="no-referrer">':'<span class="ph0">📷</span>')+'<div class="cap"><b>'+esc(s.n)+'</b><span>'+(cur?'Portada · '+esc(SRCN[s.photoSrc]||'Google Maps'):'Sin portada: elige una abajo')+'</span></div></div>';
+    h+='<div class="row nw"><input type="search" id="phQ" value="'+esc(st.q)+'" aria-label="Buscar fotos de" placeholder="¿Qué foto buscas?" style="flex:1"><button class="btn pri" data-act="phSearch" data-id="'+esc(id)+'">Buscar</button></div>';
+    h+='<div class="box2 gimg"><div class="row sp"><b>🔎 Google Imágenes</b></div><div class="sm mut" style="margin:4px 0 10px">Ábrelo, mantén presionada la foto que te guste → <b>Copiar Imagen</b> (o <b>Copiar Dirección De Imagen</b>) y vuelve a tocar <b>Pegar</b>. En la PC también puedes usar Ctrl+V aquí.</div>'+
+      '<div class="acts"><a class="btn pri" href="'+esc(gImagesUrl(st.q))+'" target="_blank" rel="noopener">🔎 Abrir Google Imágenes</a><button class="btn grn" data-act="phPaste" data-id="'+esc(id)+'">📋 Pegar</button><label class="btn">⬆️ Subir Foto<input type="file" accept="image/*" data-ch="phFile" data-id="'+esc(id)+'" hidden></label></div>'+
+      '<div class="row nw" style="margin-top:10px"><input type="url" id="phUrl" placeholder="…o pega aquí el link de la imagen" style="flex:1"><button class="btn" data-act="phUrl" data-id="'+esc(id)+'">Usar</button></div></div>';
+    h+='<div class="row sp"><b>📍 Google Maps</b><span class="xs mut">'+(st.maps&&st.maps.length?st.maps.length+' fotos · ':'')+'Tope diario</span></div>';
+    if(st.mBusy)h+='<div class="sm mut">Cargando fotos de Google Maps…</div>';else if(st.maps&&st.maps.length)h+=grid(st.maps,'maps');else if(st.mErr)h+='<div class="sm mut">'+esc(st.mErr)+'</div>';else h+='<button class="btn out blk" data-act="phMaps" data-id="'+esc(id)+'">📍 Cargar Fotos De Google Maps</button>';
+    h+='<div class="row sp"><b>🏛️ Wikimedia</b><span class="xs mut">Gratis · Sin límite</span></div>';
+    if(st.wBusy)h+='<div class="sm mut">Buscando fotos…</div>';else if(st.wiki&&st.wiki.length)h+=grid(st.wiki,'wm');else if(st.wiki)h+='<div class="sm mut">No hay fotos con ese nombre. Prueba otro (el pueblo, el lago, el monumento).</div>';
+    if(cur)h+='<button class="btn dan blk" data-act="phClear" data-id="'+esc(id)+'">Quitar Portada</button>';
+    h+='</div>';
+    const sh=document.querySelector('.sheet');if(sh&&U.sheet&&U.sheet.type==='photos'&&U.sheet.id===id){const sc=sh.scrollTop;sh.innerHTML=h;sh.scrollTop=sc;}else sheet(h,{type:'photos',id});};
+  st.draw=draw;draw();
+  if(!st.wiki&&!st.wBusy)phWiki(id);
+  if(!st.maps&&!st.mBusy&&!st.mErr&&o.placeId&&hasKey())phMapsLoad(id);}
+const phLive=id=>U.sheet&&U.sheet.type==='photos'&&U.sheet.id===id;
+async function phWiki(id){const st=PS[id],o=findAny(id);if(!st||!o)return;st.wBusy=true;if(phLive(id))st.draw();
+  try{st.wiki=await wikiPhotos(o,18,st.custom?st.q:'');}catch(e){st.wiki=[];}st.wBusy=false;if(phLive(id))st.draw();}
+async function phMapsLoad(id){const st=PS[id],o=findAny(id);if(!st||!o)return;if(!hasKey()){st.mErr='Falta la clave de Google Maps.';return st.draw();}
+  st.mBusy=true;st.mErr='';if(phLive(id))st.draw();
+  try{let p=null;if(o.placeId&&!st.custom)p=await placeById(o.placeId);
+    else{const r=await searchPlaces(st.q,hasPt(o)?{lat:o.lat,lng:o.lng,radius:20000}:null,3);p=r.find(x=>!hasPt(o)||hav(x,o)<25)||r[0]||null;}
+    if(!p){st.maps=[];st.mErr='Google Maps no encontró ese lugar.';}
+    else{st.mapsPid=p.id;st.maps=gallery(p,8,1200).map((x,i)=>Object.assign(x,{i}));if(!st.maps.length)st.mErr='Ese lugar no tiene fotos en Google Maps.';}}
+  catch(e){st.mErr=/quota|RESOURCE_EXHAUSTED|429/i.test(e.message)?'Se llegó al tope diario de Google Maps (vuelve mañana). Mientras tanto usa Google Imágenes o Wikimedia.':'No se pudo cargar: '+e.message;}
+  st.mBusy=false;if(phLive(id))st.draw();}
+function setCover(id,o2,msg){const s=findAny(id);if(!s)return;change(()=>{const x=findAny(id);Object.assign(x,{photo:o2.photo,photoSrc:o2.src,photoCredit:o2.credit||''});if(o2.src==='maps'){if(o2.pid)x.placeId=o2.pid;x.photoIdx=o2.i||0;}},msg||'Portada actualizada');const st=PS[id];if(st&&phLive(id))st.draw();}
+async function setWeb(id,u){u=cleanImgUrl(u);if(!u){toast('Eso no es un link de imagen');return;}toast('Comprobando la imagen…');
+  if(!(await probeImg(u))){toast('Esa web no deja mostrar su imagen. Usa "Copiar Imagen" o "Subir Foto".');return;}
+  let host='';try{host=new URL(u).hostname.replace(/^www\./,'');}catch(e){}setCover(id,{photo:u,src:'web',credit:host});}
+async function setUpload(id,blob){if(!blob||!/^image\//.test(blob.type||'image/')){toast('Eso no es una imagen');return;}toast('Guardando foto…');
+  try{const d=await shrink(blob);setCover(id,{photo:photoPut(d),src:'user',credit:'Tu foto'},'Foto guardada'+(S.user?' en tu cuenta':''));}catch(e){toast('No se pudo leer la imagen');}}
+document.addEventListener('paste',e=>{if(!U.sheet||U.sheet.type!=='photos')return;if(e.target&&e.target.id==='phQ')return;const id=U.sheet.id,cd=e.clipboardData;if(!cd)return;
+  const f=[...(cd.files||[])].find(x=>/^image\//.test(x.type));if(f){e.preventDefault();setUpload(id,f);return;}
+  const t=cd.getData('text/plain');if(t&&(e.target.id!=='phUrl')&&/^https?:/i.test(t.trim())){e.preventDefault();setWeb(id,t);}});
+document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target&&(e.target.id==='phQ'||e.target.id==='phUrl')&&U.sheet&&U.sheet.type==='photos'){e.preventDefault();A[e.target.id==='phQ'?'phSearch':'phUrl']({dataset:{id:U.sheet.id}});}});
+/* ---------- Flechas para mover carruseles en la PC ---------- */
+const HSEL='.days,.rail,.mcards,.seg,.sugs,.gal,.phgrid.h';
+function arrows(){if(!matchMedia('(hover:hover) and (pointer:fine)').matches)return;
+  document.querySelectorAll(HSEL).forEach(el=>{if(el.dataset.arr)return;el.dataset.arr='1';
+    const w=document.createElement('div');w.className='hsw'+(el.classList.contains('mcards')?' mcw':'')+(el.classList.contains('gal')?' galw':'')+(el.classList.contains('seg')||el.classList.contains('sugs')?' sm':'');
+    el.parentNode.insertBefore(w,el);w.appendChild(el);
+    const mk=d=>{const b=document.createElement('button');b.type='button';b.className='harr '+(d<0?'l':'r');b.setAttribute('aria-label',d<0?'Anterior':'Siguiente');b.textContent=d<0?'‹':'›';
+      b.addEventListener('click',ev=>{ev.preventDefault();ev.stopPropagation();el.scrollBy({left:d*Math.max(180,el.clientWidth*.8),behavior:'smooth'});});w.appendChild(b);return b;};
+    const l=mk(-1),r=mk(1);const upd=()=>{const max=el.scrollWidth-el.clientWidth;l.hidden=el.scrollLeft<6;r.hidden=max<6||el.scrollLeft>=max-6;};
+    el.addEventListener('scroll',upd,{passive:true});w.addEventListener('mouseenter',upd);upd();setTimeout(upd,400);setTimeout(upd,1500);});}
+let arrQ=0;new MutationObserver(()=>{if(arrQ)return;arrQ=requestAnimationFrame(()=>{arrQ=0;arrows();});}).observe(document.body,{childList:true,subtree:true});
+window.addEventListener('resize',()=>document.querySelectorAll('.hsw').forEach(w=>w.dispatchEvent(new Event('mouseenter'))));
 /* ---------- Rutas reales en segundo plano ---------- */
 const failed={};let routing=false,rT=null;
 function routesSoon(){clearTimeout(rT);rT=setTimeout(()=>{routesJob();setTimeout(()=>photosAll(true),1500);},400);}
@@ -235,16 +300,29 @@ async function routesJob(){if(routing||!hasKey()||U.screen!=='trip')return;const
 async function compareTolls(){const t=T(),i=U.day,d=t.days[i];const pts=drivePts(t,i);if(pts.length<2)return;toast('Comparando con Google…');
   try{const r=await computeRoute(pts,!d.avoidTolls);r.key=(d.avoidTolls?'t':'n')+routeKey(t,i).slice(1);d.tollAlt=r;touch();render({keep:true});const base=calc(t,i);toast((d.avoidTolls?'Con peajes: ':'Sin peajes: ')+dur(r.min)+(r.toll?' · '+money2(t,r.toll):'')+' (ahora '+dur(d.route?d.route.min:0)+')');}catch(e){toast('No se pudo comparar: '+e.message);}}
 /* Trae fotos de Google para lugares guardados sin foto */
-let photoBusy=false,photoCap=false;async function photosAll(auto){if(photoBusy||(auto&&photoCap)||!hasKey()||(auto&&U.screen!=='trip'))return;const t=T();const items=[],ok1=s=>!s.placeId&&!s.pf&&hasPt(s)&&!s.nomap&&!['Traslado','Servicio','Descanso'].includes(s.cat);
-  t.days.forEach(d=>{const n=nightOf(d);if(n&&ok1(n))items.push(n);});t.days.forEach(d=>d.stops.forEach(s=>{if(s.on&&ok1(s))items.push(s);}));
-  t.days.forEach(d=>{(d.nights||[]).forEach(n=>{if(ok1(n)&&!items.includes(n))items.push(n);});d.stops.forEach(s=>{if(ok1(s)&&!items.includes(s))items.push(s);});});
-  if(!items.length){if(!auto)toast('Todo tiene foto');return;}photoBusy=true;let ok=0;
-  for(let k=0;k<items.length;k++){const s=items[k];if(T()!==t)break;try{const r=await searchPlaces(s.q||s.n,{lat:s.lat,lng:s.lng,radius:3000},1);const o=r[0];s.pf=1;if(o&&hav(o,s)<8){s.placeId=o.id;s.photo=o.photo||'';s.rating=o.rating;s.ratingN=o.count;s.gmaps=o.uri;ok++;}}catch(e){const q=/quota|RESOURCE_EXHAUSTED|429/i.test(e.message);photoCap=true;if(!auto||q)toast(q?'Se alcanzó el tope diario de Google. Mañana sigue con el resto.':e.message);break;}
-    if(k%6===5){touch();render({keep:true});toast('Fotos de Google: '+(k+1)+' / '+items.length);}}
-  photoBusy=false;touch();render({keep:true});toast(ok+' lugares con foto de Google');}
+let photoBusy=false,photoCap=false;
+async function photosAll(auto){if(photoBusy||(auto&&U.screen!=='trip'))return;const t=T();if(!t)return;
+  const skip=s=>!s||s.nomap||!hasPt(s)||['Traslado','Servicio','Descanso'].includes(s.cat);const all=[];
+  t.days.forEach(d=>{const n=nightOf(d);if(n)all.push(n);});t.days.forEach(d=>d.stops.forEach(s=>{if(s.on)all.push(s);}));t.days.forEach(d=>{(d.nights||[]).forEach(n=>all.push(n));d.stops.forEach(s=>all.push(s));});
+  const items=[...new Set(all)].filter(s=>!skip(s));
+  const A1=items.filter(s=>!safeUrl(s.photo)&&!s.wf),A2=hasKey()&&!photoCap?items.filter(s=>!s.placeId&&!s.pf&&(!safeUrl(s.photo)||s.photoSrc==='wm')):[];
+  if(!A1.length&&!A2.length){if(!auto)toast('Todo tiene foto');return;}
+  photoBusy=true;let n1=0,n2=0;
+  /* 1) Wikimedia: gratis y sin tope, llena todo de inmediato */
+  for(let k=0;k<A1.length;k+=4){if(T()!==t)break;
+    await Promise.all(A1.slice(k,k+4).map(async s=>{try{const x=await bestWiki(s);s.wf=1;if(x&&!safeUrl(s.photo)){s.photo=x.url;s.photoSrc='wm';s.photoCredit=x.credit;n1++;}}catch(e){}}));
+    if(n1&&k%16===12){touch();render({keep:true});}}
+  if(n1){touch();render({keep:true});}
+  /* 2) Google Maps: la foto del lugar exacto, hasta el tope diario */
+  for(let k=0;k<A2.length&&!photoCap;k++){const s=A2[k];if(T()!==t)break;
+    try{const r=await searchPlaces(s.q||s.n,{lat:s.lat,lng:s.lng,radius:3000},1);const o=r[0];s.pf=1;
+      if(o&&hav(o,s)<8){s.placeId=o.id;s.rating=o.rating;s.ratingN=o.count;s.gmaps=o.uri;if(o.photo&&s.photoSrc!=='user'&&s.photoSrc!=='web'){s.photo=o.photo;s.photoSrc='maps';s.photoIdx=0;s.photoCredit=o.credit||'';n2++;}}}
+    catch(e){const q=/quota|RESOURCE_EXHAUSTED|429/i.test(e.message);photoCap=true;if(!auto||q)toast(q?'Tope diario de Google Maps: mañana sigue. Las demás quedaron con Wikimedia.':e.message);break;}
+    if(k%6===5){touch();render({keep:true});}}
+  photoBusy=false;touch();render({keep:true});if(!auto||n1+n2)toast('Fotos nuevas: '+n1+' Wikimedia · '+n2+' Google Maps');}
 /* Foto caducada: se pide de nuevo a Google */
 document.addEventListener('error',async e=>{const im=e.target;if(!(im instanceof HTMLImageElement)||!im.dataset.pid||im.dataset.retry)return;im.dataset.retry='1';
-  try{const o=await placeById(im.dataset.pid);if(o.photo){im.src=o.photo;const t=T();if(t)t.days.forEach(d=>{d.stops.concat(d.nights||[]).forEach(s=>{if(s.placeId===o.id)s.photo=o.photo;});});touch();}}catch(_){}},true);
+  try{const o=await placeById(im.dataset.pid);let nu='';const t=T();if(t)t.days.forEach(d=>{d.stops.concat(d.nights||[]).forEach(s=>{if(s.placeId===o.id&&(!s.photoSrc||s.photoSrc==='maps')){s.photo=photoUrl(o._p,s.photoIdx||0,900)||o.photo;nu=nu||s.photo;}});});if(nu||o.photo){im.src=nu||o.photo;touch();}}catch(_){}},true);
 /* ---------- Eventos ---------- */
 const A={
   home:()=>{closeTrip();U.screen='home';render();},open:el=>{openTrip(el.dataset.id);U.screen='trip';U.view='dia';U.day=0;const t=T(),today=isoOf(new Date());t.days.forEach((d,i)=>{if(isoOf(dateOf(t,i))===today)U.day=i;});render();routesSoon();if(hasKey())loadMaps();},
@@ -261,6 +339,13 @@ const A={
   atDest:el=>{const f=findStop(el.dataset.id);if(f)change(()=>{f.s.atDest=!f.s.atDest;});},
   mvStop:el=>{const f=findStop(el.dataset.id);if(!f)return;const j=f.k+(+el.dataset.d);if(j<0||j>=f.d.stops.length)return;change(()=>{const [s]=f.d.stops.splice(f.k,1);f.d.stops.splice(j,0,s);});},
   delStop:el=>{const f=findStop(el.dataset.id);if(!f)return;closeSheet();change(()=>{f.d.stops.splice(f.k,1);},f.s.n+' eliminado');},
+  photos:el=>openPhotos(el.dataset.id),
+  phPick:el=>{const id=el.dataset.id,st=PS[id];if(!st)return;const l=el.dataset.src==='maps'?st.maps:st.wiki;const x=l&&l[+el.dataset.k];if(!x)return;setCover(id,{photo:x.url,src:el.dataset.src,credit:x.credit,i:x.i,pid:st.mapsPid});},
+  phSearch:el=>{const id=el.dataset.id,st=PS[id];const q=($('phQ')&&$('phQ').value||'').trim();if(!st||!q)return;st.q=q;st.custom=true;st.wiki=null;st.maps=null;st.mErr='';st.mapsPid=null;phWiki(id);},
+  phMaps:el=>phMapsLoad(el.dataset.id),
+  phPaste:async el=>{const id=el.dataset.id;const c=await readClip();if(!c){toast('No pude leer el portapapeles: pega el link en el campo');const i=$('phUrl');if(i)i.focus();return;}if(c.blob)return setUpload(id,c.blob);setWeb(id,c.text);},
+  phUrl:el=>{const v=($('phUrl')&&$('phUrl').value||'').trim();if(v)setWeb(el.dataset.id,v);},
+  phClear:el=>setCover(el.dataset.id,{photo:'',src:'',credit:''},'Portada quitada'),
   openStop:el=>openStop(el.dataset.id),openNight:el=>openNight(el.dataset.id),openPlace:el=>openPlace(el.dataset.id),
   pickNight:el=>{const d=T().days[U.day];change(()=>{d.night=el.dataset.id;},'Pernocte elegido');},
   delNight:el=>{const d=T().days[U.day];closeSheet();change(()=>{d.nights=d.nights.filter(n=>n.id!==el.dataset.id);if(d.night===el.dataset.id)d.night=d.nights[0]?d.nights[0].id:null;},'Opción quitada');},
@@ -301,6 +386,7 @@ document.addEventListener('keydown',e=>{if((e.key==='Enter'||e.key===' ')&&e.tar
 let ntT;document.addEventListener('input',e=>{const el=e.target;if(el.id==='aiIn'){U.draft=el.value;el.style.height='auto';el.style.height=Math.min(130,el.scrollHeight)+'px';}
   if(el.dataset.ch==='ntSearch'){clearTimeout(ntT);U.ntOrigin=null;const q=el.value.trim();if(q.length<3||!hasKey())return;ntT=setTimeout(async()=>{try{const r=await searchPlaces(q,null,4);$('ntRes').innerHTML=r.map(o=>'<button class="btn s" data-act="ntPick" data-id="'+esc(o.id)+'">📍 '+esc(o.n)+'</button>').join('');}catch(_){}} ,450);}});
 document.addEventListener('change',async e=>{const el=e.target,c=el.dataset.ch;if(!c||c==='ntSearch')return;const f=el.dataset.f;
+  if(c==='phFile'){const file=el.files&&el.files[0];if(file)setUpload(el.dataset.id,file);el.value='';return;}
   if(c==='dayStart')change(t=>{t.days[U.day].start=el.value;});
   else if(c==='dayF')change(t=>{t.days[U.day][f]=el.value;});
   else if(c==='dayFrom'){const p=parseCoords(el.value);if(!p)return toast('No encontré coordenadas');change(t=>{t.days[0].from={n:'Salida',lat:p.lat,lng:p.lng};},'Salida actualizada');}

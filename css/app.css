@@ -215,3 +215,27 @@ ul.do{margin:6px 0 0;padding-left:18px}
 .login{display:flex;align-items:center;gap:12px}
 .login img{width:44px;height:44px;border-radius:50%}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+/* ---------- Elegir foto ---------- */
+.phbtn{background:var(--blue-soft);color:var(--blue)}
+.phcur{position:relative;height:190px;border-radius:var(--r);overflow:hidden;background:var(--surface2);display:grid;place-items:center}
+.phcur img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.phcur .ph0{font-size:42px;opacity:.5}
+.phcur .cap{position:absolute;left:0;right:0;bottom:0;padding:26px 14px 12px;background:linear-gradient(transparent,rgba(0,0,0,.72));color:#fff;display:flex;flex-direction:column;gap:2px}
+.phcur .cap span{font-size:12px;opacity:.9}
+.gimg{border:1.5px solid var(--blue-soft)}
+.phgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:8px}
+.phi{position:relative;aspect-ratio:1;border:0;padding:0;border-radius:14px;overflow:hidden;background:var(--surface2);cursor:pointer;outline:3px solid transparent;outline-offset:-3px;transition:transform .12s}
+.phi img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.phi:hover{transform:scale(1.03)}
+.phi.sel{outline-color:var(--green)}
+.phi .ok{position:absolute;top:6px;right:6px;background:var(--green);color:#fff;width:24px;height:24px;border-radius:50%;display:grid;place-items:center;font-size:14px;font-weight:700}
+@media (min-width:700px){.phgrid{grid-template-columns:repeat(auto-fill,minmax(140px,1fr))}}
+/* ---------- Flechas de carruseles (PC) ---------- */
+.hsw{position:relative}
+.hsw.mcw{position:absolute;left:0;right:0;bottom:calc(var(--nav) + var(--sb) + 20px);z-index:6}
+.hsw.mcw>.mcards{position:static}
+.harr{position:absolute;top:50%;transform:translateY(-50%);z-index:7;width:40px;height:40px;border-radius:50%;border:0;background:var(--surface);color:var(--ink);box-shadow:var(--sh2);font-size:26px;line-height:1;cursor:pointer;display:grid;place-items:center;padding:0 0 3px;opacity:.95;transition:transform .12s,opacity .12s}
+.harr:hover{opacity:1;transform:translateY(-50%) scale(1.1)}
+.harr.l{left:6px}.harr.r{right:6px}
+.hsw.sm .harr{width:30px;height:30px;font-size:20px}
+.hsw.galw .harr{background:rgba(0,0,0,.45);color:#fff;width:44px;height:44px}
