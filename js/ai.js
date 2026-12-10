@@ -48,8 +48,11 @@ async function gemini(msgs,key,model,signal){
   const decl=TOOLS.map(t=>Object.keys(t.parameters.properties).length?{name:t.name,description:t.description,parameters:t.parameters}:{name:t.name,description:t.description});
   const contents=msgs.map(m=>({role:m.role==='user'?'user':'model',parts:[{text:m.text}]}));
   for(let it=0;it<14;it++){
-    const r=await fetch('https://generativelanguage.googleapis.com/v1beta/models/'+encodeURIComponent(model)+':generateContent',{method:'POST',signal,headers:{'Content-Type':'application/json','x-goog-api-key':key},body:JSON.stringify({systemInstruction:{parts:[{text:RULES}]},contents,tools:[{functionDeclarations:decl}],generationConfig:{temperature:.4}})});
-    const j=await r.json();if(!r.ok)throw new Error((j.error&&j.error.message)||('Gemini HTTP '+r.status));
+    const body=JSON.stringify({systemInstruction:{parts:[{text:RULES}]},contents,tools:[{functionDeclarations:decl}],generationConfig:{temperature:.4}});
+    let r,j;for(const m of [model,'gemini-flash-lite-latest','gemini-flash-latest'].filter((x,i,a)=>a.indexOf(x)===i)){
+      r=await fetch('https://generativelanguage.googleapis.com/v1beta/models/'+encodeURIComponent(m)+':generateContent',{method:'POST',signal,headers:{'Content-Type':'application/json','x-goog-api-key':key},body});
+      j=await r.json();if(r.ok||![429,500,503].includes(r.status))break;}
+    if(!r.ok)throw new Error(r.status===429?'Llegaste al límite gratuito de Gemini por hoy (se renueva cada día).':(j.error&&j.error.message)||('Gemini HTTP '+r.status));
     const cand=j.candidates&&j.candidates[0];if(!cand||!cand.content)throw new Error('Gemini no respondió ('+(cand&&cand.finishReason||'sin contenido')+')');
     const parts=cand.content.parts||[];contents.push({role:'model',parts});
     const calls=parts.filter(p=>p.functionCall);
@@ -75,7 +78,7 @@ export async function ask(history,dayIdx,step,signal){
   const ctx='CONTEXTO (hoy '+new Date().toISOString().slice(0,10)+'; día abierto en pantalla: '+(dayIdx+1)+'):\n'+summary();
   const msgs=history.slice(-12).map(m=>({role:m.role,text:m.text||'(vacío)'}));while(msgs.length&&msgs[0].role!=='user')msgs.shift();
   msgs[msgs.length-1]={role:'user',text:ctx+'\n\n---\n'+msgs[msgs.length-1].text};
-  const st=S.settings;const text=st.aiProvider==='claude'?await claude(msgs,st.claudeKey,st.claudeModel||'claude-sonnet-5-5',signal):await gemini(msgs,st.geminiKey,st.geminiModel||'gemini-flash-latest',signal);
+  const st=S.settings;const text=st.aiProvider==='claude'?await claude(msgs,st.claudeKey,st.claudeModel||'claude-sonnet-5-5',signal):await gemini(msgs,st.geminiKey,st.geminiModel||'gemini-flash-lite-latest',signal);
   return {text:text||'Listo.',changes:log.slice()};
 }
 export {saveSettings};

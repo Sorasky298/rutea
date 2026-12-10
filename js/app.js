@@ -230,9 +230,11 @@ async function routesJob(){if(routing||!hasKey()||U.screen!=='trip')return;const
 async function compareTolls(){const t=T(),i=U.day,d=t.days[i];const pts=drivePts(t,i);if(pts.length<2)return;toast('Comparando con Google…');
   try{const r=await computeRoute(pts,!d.avoidTolls);r.key=(d.avoidTolls?'t':'n')+routeKey(t,i).slice(1);d.tollAlt=r;touch();render({keep:true});const base=calc(t,i);toast((d.avoidTolls?'Con peajes: ':'Sin peajes: ')+dur(r.min)+(r.toll?' · '+money2(t,r.toll):'')+' (ahora '+dur(d.route?d.route.min:0)+')');}catch(e){toast('No se pudo comparar: '+e.message);}}
 /* Trae fotos de Google para lugares guardados sin foto */
-let photoBusy=false;async function photosAll(){if(photoBusy||!hasKey())return;const t=T();const items=[];t.days.forEach((d,i)=>{d.stops.forEach(s=>{if(!s.placeId&&!s.pf&&hasPt(s)&&!s.nomap)items.push(s);});(d.nights||[]).forEach(n=>{if(!n.placeId&&!n.pf&&hasPt(n))items.push(n);});});
+let photoBusy=false;async function photosAll(){if(photoBusy||!hasKey())return;const t=T();const items=[],ok1=s=>!s.placeId&&!s.pf&&hasPt(s)&&!s.nomap&&!['Traslado','Servicio','Descanso'].includes(s.cat);
+  t.days.forEach(d=>{const n=nightOf(d);if(n&&ok1(n))items.push(n);});t.days.forEach(d=>d.stops.forEach(s=>{if(s.on&&ok1(s))items.push(s);}));
+  t.days.forEach(d=>{(d.nights||[]).forEach(n=>{if(ok1(n)&&!items.includes(n))items.push(n);});d.stops.forEach(s=>{if(ok1(s)&&!items.includes(s))items.push(s);});});
   if(!items.length){toast('Todo tiene foto');return;}photoBusy=true;let ok=0;
-  for(let k=0;k<items.length;k++){const s=items[k];if(T()!==t)break;try{const r=await searchPlaces(s.q||s.n,{lat:s.lat,lng:s.lng,radius:3000},1);const o=r[0];s.pf=1;if(o&&hav(o,s)<8){s.placeId=o.id;s.photo=o.photo||'';s.rating=o.rating;s.ratingN=o.count;s.gmaps=o.uri;ok++;}}catch(e){if(k===0){toast(e.message);break;}}
+  for(let k=0;k<items.length;k++){const s=items[k];if(T()!==t)break;try{const r=await searchPlaces(s.q||s.n,{lat:s.lat,lng:s.lng,radius:3000},1);const o=r[0];s.pf=1;if(o&&hav(o,s)<8){s.placeId=o.id;s.photo=o.photo||'';s.rating=o.rating;s.ratingN=o.count;s.gmaps=o.uri;ok++;}}catch(e){toast(/quota|RESOURCE_EXHAUSTED|429/i.test(e.message)?'Se alcanzó el tope diario de Google. Mañana sigue con el resto.':e.message);break;}
     if(k%6===5){touch();render({keep:true});toast('Fotos de Google: '+(k+1)+' / '+items.length);}}
   photoBusy=false;touch();render({keep:true});toast(ok+' lugares con foto de Google');}
 /* Foto caducada: se pide de nuevo a Google */

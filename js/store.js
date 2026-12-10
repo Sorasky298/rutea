@@ -2,7 +2,7 @@
 import {FIREBASE} from './config.js';
 import {clone,uid,newTrip} from './core.js';
 const LKEY='rutea_v1';
-export const S={user:null,plans:{},active:{},tripId:null,settings:{aiProvider:'gemini',geminiKey:'',claudeKey:'',geminiModel:'gemini-flash-latest',claudeModel:'claude-sonnet-5-5',theme:'auto'},sync:{mode:'local',msg:'En Este Dispositivo'},ready:false};
+export const S={user:null,plans:{},active:{},tripId:null,settings:{aiProvider:'gemini',geminiKey:'',claudeKey:'',geminiModel:'gemini-flash-lite-latest',claudeModel:'claude-sonnet-5-5',theme:'auto'},sync:{mode:'local',msg:'En Este Dispositivo'},ready:false};
 let hooks={render:()=>{},routes:()=>{}};export const setHooks=h=>Object.assign(hooks,h);
 export const hist=[];
 /* ---------- Acceso ---------- */
