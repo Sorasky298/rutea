@@ -6,6 +6,6 @@ export const FIREBASE = {
   projectId: 'rutea-2b19b',
   appId: '1:343292516740:web:974a2772349a0b979725d1'
 };
-export const MAPS_KEY = '';
+export const MAPS_KEY = 'AIzaSyCv-bSpk6_Ige6y3raBCJEgIalRBxjGC1k';
 export const MAP_ID = 'DEMO_MAP_ID';
 export const APP_NAME = 'Rutea';
