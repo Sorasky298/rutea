@@ -69,6 +69,7 @@ export async function initFirebase(){
   });
 }
 export async function login(){if(!fb.auth)throw new Error('El login aún no está configurado');const p=new fb.Au.GoogleAuthProvider();p.setCustomParameters({prompt:'select_account'});
-  try{await fb.Au.signInWithPopup(fb.auth,p);}catch(e){if(/popup-blocked|operation-not-supported/.test(e.code||''))await fb.Au.signInWithRedirect(fb.auth,p);else throw e;}}
+  await fb.Au.signInWithPopup(fb.auth,p);}
+export async function loginWithIdToken(idToken){if(!fb.auth)throw new Error('El login aún no está configurado');await fb.Au.signInWithCredential(fb.auth,fb.Au.GoogleAuthProvider.credential(idToken));}
 export async function logout(){if(fb.auth)await fb.Au.signOut(fb.auth);}
 loadLocal();

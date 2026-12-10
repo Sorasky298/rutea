@@ -9,3 +9,4 @@ export const FIREBASE = {
 export const MAPS_KEY = 'AIzaSyCv-bSpk6_Ige6y3raBCJEgIalRBxjGC1k';
 export const MAP_ID = 'DEMO_MAP_ID';
 export const APP_NAME = 'Rutea';
+export const GOOGLE_CLIENT_ID = '343292516740-3ael7ospf8kffklcqvh3vac4t4h1n7sd.apps.googleusercontent.com';
