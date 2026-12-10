@@ -3,7 +3,7 @@
    - Google Imágenes: Google no ofrece una API abierta para esto, así que se abre la búsqueda
      y la foto elegida se trae con "Pegar" (link o imagen copiada) o "Subir"
    - Google Maps (Places) vive en gmaps.js */
-import {hav} from './core.js';
+import {hav} from './core.js?v=9';
 const WM='https://commons.wikimedia.org/w/api.php';
 const strip=h=>String(h||'').replace(/<[^>]*>/g,'').replace(/\s+/g,' ').trim();
 const BAD=/(\bmap\b|\bmapa\b|\bcarte\b|\bplan\b|logo|blason|coat of arms|\bflag\b|drapeau|diagram|\.svg|signature|panneau|\bicon|locator|location map|relief map|plaque)/i;
@@ -40,7 +40,7 @@ export async function wikiPhotos(s,n,query){
 /* Mejor foto automática (solo si es confiable) */
 export async function bestWiki(s){const l=await wikiPhotos(s,10);const kw=words(s.q||s.n),need=kw.length<=2?kw.length:Math.ceil(kw.length*.6);
   const food=/Antojo|Comida|Restaurante|Mercado/i.test(s.cat||'');
-  const x=l.find(p=>need>0&&p.hit>=need&&(p.near==null||p.near<15))||(!food&&l.find(p=>p.hit==null&&p.near!=null&&p.near<0.8));return x||null;}
+  const x=l.find(p=>need>0&&p.hit>=need&&(p.near!=null?p.near<15:(kw.length>=2&&p.hit>=kw.length)))||(!food&&l.find(p=>p.hit==null&&p.near!=null&&p.near<0.8));return x||null;}
 
 /* Google Imágenes: búsqueda abierta en el navegador */
 export function gImagesUrl(q){return 'https://www.google.com/search?tbm=isch&q='+encodeURIComponent(q);}

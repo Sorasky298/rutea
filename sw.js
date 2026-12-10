@@ -1,5 +1,5 @@
 /* Service worker: app disponible sin señal y fotos de Google guardadas en el teléfono */
-const V='rutea-v7',SHELL=['./','index.html','css/app.css?v=7','js/app.js?v=7','js/core.js','js/store.js','js/gmaps.js','js/ai.js','js/config.js','js/photos.js','manifest.webmanifest','icons/icon-192.png'];
+const V='rutea-v9',SHELL=['./','index.html','css/app.css?v=9','js/app.js?v=9','js/core.js?v=9','js/store.js?v=9','js/gmaps.js?v=9','js/ai.js?v=9','js/config.js?v=9','js/photos.js?v=9','manifest.webmanifest','icons/icon-192.png'];
 self.addEventListener('install',e=>{e.waitUntil(caches.open(V).then(c=>c.addAll(SHELL)).then(()=>self.skipWaiting()));});
 self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(ks=>Promise.all(ks.filter(k=>k!==V&&k!=='rutea-img').map(k=>caches.delete(k)))).then(()=>self.clients.claim()));});
 self.addEventListener('fetch',e=>{const u=new URL(e.request.url);if(e.request.method!=='GET')return;

@@ -1,6 +1,6 @@
 /* Estado: viajes, escenarios, ajustes; guardado local + Firebase (login con Google) */
-import {FIREBASE} from './config.js';
-import {clone,uid,newTrip,PH} from './core.js';
+import {FIREBASE} from './config.js?v=9';
+import {clone,uid,newTrip,PH} from './core.js?v=9';
 const LKEY='rutea_v1';
 export const S={user:null,plans:{},active:{},tripId:null,settings:{aiProvider:'gemini',geminiKey:'',claudeKey:'',geminiModel:'gemini-flash-lite-latest',claudeModel:'claude-sonnet-5-5',theme:'auto'},sync:{mode:'local',msg:'En Este Dispositivo'},ready:false};
 let hooks={render:()=>{},routes:()=>{}};export const setHooks=h=>Object.assign(hooks,h);

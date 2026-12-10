@@ -1,7 +1,7 @@
 /* Asistente: Gemini o Claude API con herramientas que leen y editan el viaje y buscan lugares reales en Google */
-import {S,trip,plan,touch,newScenario,saveSettings} from './store.js';
-import {CATS,calc,statusOf,budget,dlabel,fmt,dur,fromOf,toOf,hasPt,uid,newDay,money} from './core.js';
-import {searchPlaces,placeCache} from './gmaps.js';
+import {S,trip,plan,touch,newScenario,saveSettings} from './store.js?v=9';
+import {CATS,calc,statusOf,budget,dlabel,fmt,dur,fromOf,toOf,hasPt,uid,newDay,money} from './core.js?v=9';
+import {searchPlaces,placeCache} from './gmaps.js?v=9';
 let log=[],onStep=()=>{};
 const D=n=>{const t=trip(),i=(+n||0)-1;if(!t.days[i])throw new Error('No existe el día '+n+' (el viaje tiene '+t.days.length+').');return i;};
 const findStop=(i,id)=>{const d=trip().days[i],k=d.stops.findIndex(s=>s.id===id);if(k<0)throw new Error('No encontré la parada '+id+' en el día '+(i+1)+'. Usa ver_dia.');return {d,k,s:d.stops[k]};};
