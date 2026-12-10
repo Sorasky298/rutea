@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Rutea · Viajes Por Carretera</title>
+<meta name="description" content="Planifica viajes por carretera con fotos reales, rutas de Google y un asistente con IA.">
+<meta name="theme-color" content="#f4f2ee">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Rutea">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Outfit:wght@500;600;700&family=Inter:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="css/app.css?v=1">
+</head>
+<body>
+<div id="app" class="app"></div>
+<nav id="nav" class="nav" aria-label="Secciones" hidden>
+  <button data-nav="dia"><span class="i">📅</span>Día</button>
+  <button data-nav="mapa"><span class="i">🗺️</span>Mapa</button>
+  <button data-nav="explorar"><span class="i">🔎</span>Explorar</button>
+  <button data-nav="resumen"><span class="i">📊</span>Resumen</button>
+  <button data-nav="ia"><span class="i">✦</span>IA</button>
+</nav>
+<div id="sheet"></div>
+<div id="toast" class="toast" hidden></div>
+<script type="module" src="js/app.js?v=1"></script>
+</body>
+</html>
