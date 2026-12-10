@@ -288,7 +288,7 @@ function arrows(){if(!matchMedia('(hover:hover) and (pointer:fine)').matches)ret
       b.addEventListener('click',ev=>{ev.preventDefault();ev.stopPropagation();el.scrollBy({left:d*Math.max(180,el.clientWidth*.8),behavior:'smooth'});});w.appendChild(b);return b;};
     const l=mk(-1),r=mk(1);const upd=()=>{const max=el.scrollWidth-el.clientWidth;l.hidden=el.scrollLeft<6;r.hidden=max<6||el.scrollLeft>=max-6;};
     el.addEventListener('scroll',upd,{passive:true});w.addEventListener('mouseenter',upd);upd();setTimeout(upd,400);setTimeout(upd,1500);});}
-let arrQ=0;new MutationObserver(()=>{if(arrQ)return;arrQ=requestAnimationFrame(()=>{arrQ=0;arrows();});}).observe(document.body,{childList:true,subtree:true});
+let arrQ=0;new MutationObserver(()=>{if(arrQ)return;arrQ=setTimeout(()=>{arrQ=0;arrows();},50);}).observe(document.body,{childList:true,subtree:true});setTimeout(arrows,300);
 window.addEventListener('resize',()=>document.querySelectorAll('.hsw').forEach(w=>w.dispatchEvent(new Event('mouseenter'))));
 /* ---------- Rutas reales en segundo plano ---------- */
 const failed={};let routing=false,rT=null;
