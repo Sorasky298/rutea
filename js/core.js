@@ -109,5 +109,10 @@ export function newTrip(name,startDate,nDays,origin){
 export function newDay(title,start,mode){return {id:uid('d'),title:title||'Día Nuevo',road:'',start:start||'09:00',note:'',mode:mode||'drive',drive:{min:0,km:0},extraKm:0,arrival:'luz',buf:{stop:null,pct:null},tolls:[],links:[],stops:[],nights:[],night:null,avoidTolls:true};}
 
 /* Antes, los puntos "de paso" (como recoger a alguien) no tenían tiempo. Ahora todo es una actividad con su tiempo */
-export function migrateTrip(t){let ch=false;(t.days||[]).forEach(d=>{if(d.via&&d.via.length){const acts=d.via.filter(hasPt).map(p=>({id:uid('s'),n:p.n,cat:/recog|janeth|amig|famil|buscar a/i.test(p.n)?'Encuentro':'Servicio',d:p.d||'',lat:p.lat,lng:p.lng,placeId:p.placeId,photo:p.photo||'',det:0,km:0,stay:/recog|janeth/i.test(p.n)?30:10,cost:0,on:true,atDest:false,acts:[],when:'',warn:''}));
-  let k=-1;d.stops.forEach((s,j)=>{if(s.on&&!s.atDest)k=j;});d.stops.splice(k+1,0,...acts);delete d.via;ch=true;}});return ch;}
+export function migrateTrip(t){let ch=false;(t.days||[]).forEach((d,di)=>{if(!(d.via&&d.via.length))return;
+  d.via.filter(hasPt).forEach(p=>{const a={id:uid('s'),n:p.n,cat:/recog|amig|famil|buscar a|pick/i.test(p.n)?'Encuentro':'Servicio',d:p.d||'',lat:p.lat,lng:p.lng,placeId:p.placeId,photo:p.photo||'',det:0,km:0,stay:/recog|pick/i.test(p.n)?30:10,cost:0,on:true,atDest:false,acts:[],when:'',warn:''};
+    /* lo pone donde menos desvío causa entre la salida, las paradas en ruta y el destino */
+    const en=d.stops.filter(s=>s.on&&!s.atDest&&hasPt(s)),A=fromOf(t,di),B=toOf(t,di),seq=[A].concat(en).concat([B]);let best=en.length,bc=Infinity;
+    for(let k=0;k<=en.length;k++){const x=seq[k],y=seq[k+1];if(!hasPt(x)||!hasPt(y)){if(bc===Infinity&&k===en.length)best=k;continue;}const cst=hav(x,a)+hav(a,y)-hav(x,y);if(cst<bc){bc=cst;best=k;}}
+    const pos=best<en.length?d.stops.indexOf(en[best]):(()=>{let q=-1;d.stops.forEach((s,j)=>{if(s.on&&!s.atDest)q=j;});return q+1;})();d.stops.splice(pos,0,a);});
+  delete d.via;ch=true;});return ch;}
