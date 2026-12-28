@@ -1,7 +1,7 @@
 /* Asistente: Gemini o Claude API con herramientas que leen y editan el viaje y buscan lugares reales en Google */
-import {S,trip,plan,touch,newScenario,saveSettings} from './store.js?v=13';
-import {CATS,calc,statusOf,budget,dlabel,fmt,dur,fromOf,toOf,hasPt,uid,newDay,money} from './core.js?v=13';
-import {searchPlaces,placeCache} from './gmaps.js?v=13';
+import {S,trip,plan,touch,newScenario,saveSettings} from './store.js?v=14';
+import {CATS,calc,statusOf,budget,dlabel,fmt,dur,fromOf,toOf,hasPt,uid,newDay,money} from './core.js?v=14';
+import {searchPlaces,placeCache} from './gmaps.js?v=14';
 let log=[],onStep=()=>{};
 const D=n=>{const t=trip(),i=(+n||0)-1;if(!t.days[i])throw new Error('No existe el día '+n+' (el viaje tiene '+t.days.length+').');return i;};
 const findStop=(i,id)=>{const d=trip().days[i],k=d.stops.findIndex(s=>s.id===id);if(k<0)throw new Error('No encontré la parada '+id+' en el día '+(i+1)+'. Usa ver_dia.');return {d,k,s:d.stops[k]};};
@@ -38,10 +38,21 @@ const TOOLS=[
  T('definir_inicio','Fija el punto de salida del viaje (día 1) con un lugar de buscar_lugar.',{place_id:Str},['place_id'],a=>{const o=placeCache[a.place_id];if(!o)throw new Error('Primero busca con buscar_lugar.');trip().days[0].from={n:o.n,lat:o.lat,lng:o.lng,placeId:o.id,photo:o.photo};return {log:'Salida del viaje: '+o.n};}),
  T('nuevo_escenario','Crea un escenario copiando el actual y trabaja en él. Úsalo antes de cambios grandes que el usuario quiera comparar.',{nombre:Str},['nombre'],a=>{newScenario(a.nombre);log.push('Nuevo escenario: '+a.nombre);onStep('Escenario '+a.nombre);return {out:'Escenario creado y activo.'};}),
  T('ajustes_viaje','Cambia datos generales: nombre, fecha de inicio (AAAA-MM-DD), precio del combustible, consumo L/100km, tope de presupuesto.',{nombre:Str,fecha_inicio:Str,precio_combustible:N,consumo:N,tope_min:N,tope_max:N},[],a=>{const t=trip(),ch=[];if(a.nombre){t.name=a.nombre;ch.push('nombre');}if(a.fecha_inicio){t.startDate=a.fecha_inicio;ch.push('inicio '+a.fecha_inicio);}if(a.precio_combustible!=null){t.settings.fuel=+a.precio_combustible;ch.push('combustible');}if(a.consumo!=null){t.settings.cons=+a.consumo;ch.push('consumo');}if(a.tope_min!=null||a.tope_max!=null){t.budgetCap=[+a.tope_min||0,+a.tope_max||0];ch.push('tope');}return {log:'Ajustes: '+ch.join(', ')};}),
+ T('clima_nieve','Pronóstico REAL (Open-Meteo, hasta 16 días) de nieve y temperatura para lugares: nieve en el suelo, nevada, mínima/máxima y altitud. Úsalo para confirmar nieve o clima antes de recomendar. Pasa place_ids de buscar_lugar, o un día (usa su destino). fecha AAAA-MM-DD; si no, la del día indicado.',{place_ids:{type:'array',items:Str},dia:I,fecha:Str},[],async a=>{const t=trip();
+   const pts=[];(a.place_ids||[]).slice(0,8).forEach(id=>{const o=placeCache[id];if(o&&o.lat!=null)pts.push({nombre:o.n,place_id:id,lat:o.lat,lng:o.lng});});
+   let fecha=a.fecha;if(a.dia){const i=D(a.dia);const c=calc(t,i);if(!fecha)fecha=c.dt.toISOString().slice(0,10);if(!pts.length&&c.to&&hasPt(c.to))pts.push({nombre:c.to.n,lat:c.to.lat,lng:c.to.lng});}
+   if(!pts.length)return {out:'Pasa place_ids (de buscar_lugar) o un día con destino.'};if(!fecha)fecha=new Date().toISOString().slice(0,10);
+   onStep('Revisando nieve y clima ('+pts.length+' lugares)');
+   const out=await Promise.all(pts.map(async p=>{try{const u='https://api.open-meteo.com/v1/forecast?latitude='+(+p.lat)+'&longitude='+(+p.lng)+'&daily=snowfall_sum,temperature_2m_max,temperature_2m_min,precipitation_sum&hourly=snow_depth&timezone=auto&start_date='+fecha+'&end_date='+fecha;
+     const r=await fetch(u);const j=await r.json();if(j.error)return Object.assign(p,{error:j.reason||'sin datos para esa fecha (máx. 16 días)'});
+     const sd=(j.hourly&&j.hourly.snow_depth||[]).filter(x=>x!=null);const dd=j.daily||{};
+     return {nombre:p.nombre,place_id:p.place_id,fecha,altitud_m:j.elevation,nieve_en_suelo_cm:sd.length?Math.round(Math.max(...sd)*100):0,nevada_del_dia_cm:dd.snowfall_sum?dd.snowfall_sum[0]:null,min_c:dd.temperature_2m_min?dd.temperature_2m_min[0]:null,max_c:dd.temperature_2m_max?dd.temperature_2m_max[0]:null,lluvia_mm:dd.precipitation_sum?dd.precipitation_sum[0]:null};}catch(e){return Object.assign(p,{error:'sin conexión con el pronóstico'});}}));
+   return {out};}),
  T('gasto_fijo','Crea o actualiza un gasto fijo por nombre.',{nombre:Str,monto:N},['nombre','monto'],a=>{const t=trip();t.costs=t.costs||[];const c=t.costs.find(x=>x.n.toLowerCase()===String(a.nombre).toLowerCase());if(c){c.amount=+a.monto;delete c.pending;}else t.costs.push({n:a.nombre,amount:+a.monto});return {log:'Gasto '+a.nombre+': '+a.monto};})
 ];
 const RULES='Eres el planificador de viajes por carretera dentro de una app. Responde en español, directo y breve, sin relleno.\n'+
 'Si te piden un cambio, HAZLO con las herramientas. Para añadir lugares o pernoctes, primero buscar_lugar (Google) y luego agrega por place_id: nunca inventes lugares ni coordenadas. Antes de editar un día usa ver_dia para los ids. Si el cambio es grande o para comparar, crea primero un escenario.\n'+
+'NIEVE O CLIMA: busca lugares de montaña reales cerca de los días pedidos (estaciones de esquí, cols, lagos o pueblos de altura) con buscar_lugar, confírmalo con clima_nieve para la fecha de ese día y añade como OPCIONES (incluida=false) solo los que tengan nieve en el suelo o nevada; di cuánta nieve y que es pronóstico. Si es para varios días ("de aquí en adelante"), revisa cada día hasta el final del viaje, siguiendo la ruta de vuelta. Avisa si un acceso de montaña puede exigir cadenas o neumáticos de invierno.\n'+
 'Respeta las preferencias del viajero que aparezcan en las notas del viaje. Ritmo relajado, llegar con luz salvo días marcados como libres. No inventes precios: si estimas, dilo. Al final resume en 1 a 4 líneas qué cambiaste y qué revisar.';
 /* ---------- Proveedores ---------- */
 async function gemini(msgs,key,model,signal){

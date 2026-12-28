@@ -1,9 +1,9 @@
-import {S,setHooks,hist,trip,plan,planId,plansOf,trips,change,undo,touch,openTrip,closeTrip,createTrip,newScenario,useScenario,renameScenario,deleteScenario,deleteTrip,importTrip,newEmptyTrip,initFirebase,login,loginWithIdToken,logout,photoPut,fbReady,saveSettings,snapshotAll,restoreAll} from './store.js?v=13';
-import {CATS,CAT,DAYC,catOf,clone,esc,safeUrl,uid,toMin,fmt,dur,DOW,MON,dateOf,dlabel,isoOf,hasPt,hav,gmapsQ,parseCoords,nightOf,toOf,fromOf,drivePts,routeKey,routeOk,calc,stopTimes,statusOf,lvlColor,lvlIcon,budget,money,money2,dirUrl,newDay} from './core.js?v=13';
-import {wikiPhotos,bestWiki,bestFree,flickrPhotos,openversePhotos,gImagesUrl,cleanImgUrl,probeImg,shrink,readClip,SRCN} from './photos.js?v=13';
-import {G,hasKey,loadMaps,searchPlaces,placeById,placeCache,gallery,photoUrl,streetViews,mapsErr,computeRoute,decode,makeMap,marker,line,fit} from './gmaps.js?v=13';
-import {ask,aiReady} from './ai.js?v=13';
-import {APP_NAME,GOOGLE_CLIENT_ID} from './config.js?v=13';
+import {S,setHooks,hist,trip,plan,planId,plansOf,trips,change,undo,touch,openTrip,closeTrip,createTrip,newScenario,useScenario,renameScenario,deleteScenario,deleteTrip,importTrip,newEmptyTrip,initFirebase,login,loginWithIdToken,logout,photoPut,fbReady,saveSettings,snapshotAll,restoreAll} from './store.js?v=14';
+import {CATS,CAT,DAYC,catOf,clone,esc,safeUrl,uid,toMin,fmt,dur,DOW,MON,dateOf,dlabel,isoOf,hasPt,hav,gmapsQ,parseCoords,nightOf,toOf,fromOf,drivePts,routeKey,routeOk,calc,stopTimes,statusOf,lvlColor,lvlIcon,budget,money,money2,dirUrl,newDay} from './core.js?v=14';
+import {wikiPhotos,bestWiki,bestFree,flickrPhotos,openversePhotos,gImagesUrl,cleanImgUrl,probeImg,shrink,readClip,SRCN} from './photos.js?v=14';
+import {G,hasKey,loadMaps,searchPlaces,placeById,placeCache,gallery,photoUrl,streetViews,mapsErr,computeRoute,decode,makeMap,marker,line,fit} from './gmaps.js?v=14';
+import {ask,aiReady} from './ai.js?v=14';
+import {APP_NAME,GOOGLE_CLIENT_ID} from './config.js?v=14';
 const $=id=>document.getElementById(id);
 const U={screen:S.tripId?'trip':'home',view:'dia',day:0,mapDay:null,exp:{q:'',cat:'Miradores',res:[],busy:false,err:'',near:null},chat:[],aiBusy:false,steps:[],draft:'',sheet:null,rseg:'viaje',allPlaces:false};
 const MOB=()=>!matchMedia('(min-width:1000px)').matches;
@@ -190,7 +190,7 @@ async function withGallery(o,draw){const cov=safeUrl(o&&o.photo),key=o&&o.id;con
   if(!minor)jobs.push(openversePhotos(o,12).then(l=>{L.ov=l.filter(x=>x.hit>0).slice(0,6);up();}).catch(()=>{}));
   if(fk&&!/Traslado|Descanso/.test(cat))jobs.push(flickrPhotos(o,fk,12).then(l=>{L.fl=l.filter(x=>x.hit>0||(x.near!=null&&x.near<0.8)).slice(0,8);up();}).catch(()=>{}));
   if(hasKey()&&hasPt(o)&&!/Traslado|Descanso/.test(cat))jobs.push(streetViews(o,1).then(l=>{L.sv=l;up();}).catch(()=>{}));
-  if(o&&o.placeId&&hasKey())jobs.push(placeById(o.placeId).then(p=>{pl=p;const skip=(!o.photoSrc||o.photoSrc==='maps')?(o.photoIdx||0):-1;L.mp=gallery(p,3,1200).filter((x,k)=>k!==skip);up();}).catch(()=>{}));
+  if(o&&o.placeId&&hasKey())jobs.push(placeById(o.placeId).then(p=>{pl=p;if(mediaFail)return;const skip=(!o.photoSrc||o.photoSrc==='maps')?(o.photoIdx||0):-1;L.mp=gallery(p,3,1200).filter((x,k)=>k!==skip);up();}).catch(()=>{}));
   await Promise.all(jobs);}
 function openStop(id){let f=findStop(id);if(!f)return;const draw=(g,p)=>{f=findStop(id);if(!f)return closeSheet();const {s,i,d,k}=f,t=T();
   let h=galHtml(s,g,s.n,'Día '+(i+1)+' · '+(s.cat||''),catOf(s)[0])+'<div class="sb">';
@@ -270,7 +270,7 @@ function openPhotos(id){const o=findAny(id);if(!o)return;
   st.draw=draw;draw();
   if(!st.wiki&&!st.wBusy)phWiki(id);
   if(!st.sv&&!st.svBusy)phMore(id,'sv');if(!st.fl&&!st.flBusy&&S.settings.flickrKey)phMore(id,'fl');if(!st.ov&&!st.ovBusy)phMore(id,'ov');
-  if(!st.maps&&!st.mBusy&&!st.mErr&&o.placeId&&hasKey())phMapsLoad(id);}
+  if(mediaFail&&!st.maps)st.mErr='Hoy se llegó al tope de fotos de Google Maps (vuelve a las 9:00). Usa las demás fuentes.';if(!st.maps&&!st.mBusy&&!st.mErr&&o.placeId&&hasKey())phMapsLoad(id);}
 const phLive=id=>U.sheet&&U.sheet.type==='photos'&&U.sheet.id===id;
 async function phWiki(id){const st=PS[id],o=findAny(id);if(!st||!o)return;st.wBusy=true;if(phLive(id))st.draw();
   try{st.wiki=await wikiPhotos(o,18,st.custom?st.q:'');}catch(e){st.wiki=[];}st.wBusy=false;if(phLive(id))st.draw();}
@@ -337,9 +337,16 @@ async function photosAll(auto){if(photoBusy||(auto&&U.screen!=='trip'))return;co
     catch(e){const q=/quota|RESOURCE_EXHAUSTED|429/i.test(e.message);photoCap=true;if(!auto||q)toast(q?'Tope diario de Google Maps: mañana sigue. Las demás quedaron con Wikimedia.':e.message);break;}
     if(k%6===5){touch();render({keep:true});}}
   photoBusy=false;touch();render({keep:true});if(!auto||n1+n2)toast('Fotos nuevas: '+n1+' gratis · '+n2+' Google Maps');}
-/* Foto caducada: se pide de nuevo a Google */
-document.addEventListener('error',async e=>{const im=e.target;if(!(im instanceof HTMLImageElement)||!im.dataset.pid||im.dataset.retry)return;im.dataset.retry='1';
-  try{const o=await placeById(im.dataset.pid);let nu='';const t=T();if(t)t.days.forEach(d=>{d.stops.concat(d.nights||[]).forEach(s=>{if(s.placeId===o.id&&(!s.photoSrc||s.photoSrc==='maps')){s.photo=photoUrl(o._p,s.photoIdx||0,900)||o.photo;nu=nu||s.photo;}});});if(nu||o.photo){im.src=nu||o.photo;touch();}}catch(_){}},true);
+/* Foto que no carga: se reintenta una vez con Google; si sigue fallando (p. ej. tope diario de fotos), se oculta en vez de quedar en blanco */
+let mediaFail=false;
+function hideImg(im){const slide=im.closest('.gal .g');if(slide){const gw=slide.closest('.gwrap');slide.remove();if(gw){const n=gw.querySelectorAll('.gal .g').length,c=gw.querySelector('.cnt');if(c){if(n>1)c.textContent=n+' fotos ›';else c.remove();}}return;}
+  const tile=im.closest('.phi');if(tile){tile.remove();return;}
+  const ph=im.parentElement;im.remove();if(ph&&!ph.querySelector('.ph0'))ph.insertAdjacentHTML('afterbegin','<span class="ph0" style="font-size:34px;opacity:.55">🏞️</span>');}
+document.addEventListener('error',async e=>{const im=e.target;if(!(im instanceof HTMLImageElement)||im.dataset.dead)return;
+  const src=im.currentSrc||im.src||'';if(/places\.googleapis\.com|googleusercontent\.com/.test(src))mediaFail=true;
+  if(!im.dataset.pid||im.dataset.retry||mediaFail){im.dataset.dead='1';hideImg(im);return;}
+  im.dataset.retry='1';
+  try{const o=await placeById(im.dataset.pid);let nu='';const t=T();if(t)t.days.forEach(d=>{d.stops.concat(d.nights||[]).forEach(s=>{if(s.placeId===o.id&&(!s.photoSrc||s.photoSrc==='maps')){s.photo=photoUrl(o._p,s.photoIdx||0,900)||o.photo;nu=nu||s.photo;}});});if(nu||o.photo){im.src=nu||o.photo;touch();}else{im.dataset.dead='1';hideImg(im);}}catch(_){im.dataset.dead='1';hideImg(im);}},true);
 /* ---------- Eventos ---------- */
 const A={
   home:()=>{closeTrip();U.screen='home';render();},open:el=>{openTrip(el.dataset.id);U.screen='trip';U.view='dia';U.day=0;const t=T(),today=isoOf(new Date());t.days.forEach((d,i)=>{if(isoOf(dateOf(t,i))===today)U.day=i;});render();routesSoon();if(hasKey())loadMaps();},
