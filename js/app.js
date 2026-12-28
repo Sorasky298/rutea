@@ -1,9 +1,9 @@
-import {S,setHooks,hist,trip,plan,planId,plansOf,trips,change,undo,touch,openTrip,closeTrip,createTrip,newScenario,useScenario,renameScenario,deleteScenario,deleteTrip,importTrip,newEmptyTrip,initFirebase,login,loginWithIdToken,logout,photoPut,fbReady,saveSettings,snapshotAll,restoreAll} from './store.js?v=16';
-import {CATS,CAT,DAYC,catOf,clone,esc,safeUrl,uid,toMin,fmt,dur,DOW,MON,dateOf,dlabel,isoOf,hasPt,hav,gmapsQ,parseCoords,nightOf,toOf,fromOf,drivePts,routeKey,routeOk,calc,stopTimes,statusOf,lvlColor,lvlIcon,budget,money,money2,dirUrl,newDay} from './core.js?v=16';
-import {wikiPhotos,bestWiki,bestFree,flickrPhotos,openversePhotos,gImagesUrl,cleanImgUrl,probeImg,shrink,readClip,SRCN} from './photos.js?v=16';
-import {G,hasKey,loadMaps,searchPlaces,placeById,placeCache,gallery,photoUrl,streetViews,mapsErr,computeRoute,decode,makeMap,marker,line,fit} from './gmaps.js?v=16';
-import {ask,aiReady} from './ai.js?v=16';
-import {APP_NAME,GOOGLE_CLIENT_ID} from './config.js?v=16';
+import {S,setHooks,hist,trip,plan,planId,plansOf,trips,change,undo,touch,openTrip,closeTrip,createTrip,newScenario,useScenario,renameScenario,deleteScenario,deleteTrip,importTrip,newEmptyTrip,initFirebase,login,loginWithIdToken,logout,photoPut,fbReady,saveSettings,snapshotAll,restoreAll} from './store.js?v=17';
+import {CATS,CAT,DAYC,catOf,clone,esc,safeUrl,uid,toMin,fmt,dur,DOW,MON,dateOf,dlabel,isoOf,hasPt,hav,gmapsQ,parseCoords,migrateTrip,nightOf,toOf,fromOf,drivePts,routeKey,routeOk,calc,stopTimes,statusOf,lvlColor,lvlIcon,budget,money,money2,dirUrl,newDay} from './core.js?v=17';
+import {wikiPhotos,bestWiki,bestFree,flickrPhotos,openversePhotos,gImagesUrl,cleanImgUrl,probeImg,shrink,readClip,SRCN} from './photos.js?v=17';
+import {G,hasKey,loadMaps,searchPlaces,placeById,placeCache,gallery,photoUrl,streetViews,mapsErr,computeRoute,decode,makeMap,marker,line,fit} from './gmaps.js?v=17';
+import {ask,aiReady} from './ai.js?v=17';
+import {APP_NAME,GOOGLE_CLIENT_ID} from './config.js?v=17';
 const $=id=>document.getElementById(id);
 let mediaFail=false;const FBC={};
 const U={screen:S.tripId?'trip':'home',view:'dia',day:0,mapDay:null,exp:{q:'',cat:'Miradores',res:[],busy:false,err:'',near:null},chat:[],aiBusy:false,steps:[],draft:'',sheet:null,rseg:'viaje',allPlaces:false};
@@ -17,7 +17,7 @@ const bgOf=o=>{const c=catOf(o);return safeUrl(o&&o.photo)?'':'background:linear
 const T=()=>trip();
 function dayPhoto(i){const t=T(),d=t.days[i],n=nightOf(d),P=x=>x&&safeUrl(x.photo);if(P(n))return n;const s=d.stops.find(x=>x.on&&P(x)&&x.atDest)||d.stops.find(x=>x.on&&P(x))||d.stops.find(P);return s||(P(d.end)?d.end:null);}
 /* ---------- Render ---------- */
-function render(o){o=o||{};theme();const y=window.scrollY;
+function render(o){o=o||{};theme();const y=window.scrollY;{const tt=S.tripId&&T();if(tt&&migrateTrip(tt))touch();}
   const app=$('app');
   if(U.screen==='trip'&&!T()){U.screen='home';}
   if(U.screen==='home'){app.innerHTML=viewHome();$('nav').hidden=true;}
@@ -52,10 +52,9 @@ function viewDay(){const t=T(),i=U.day,c=calc(t,i),d=c.d,st=statusOf(t,c),tms=st
   if(d.note)h+='<div class="card sm" style="padding:12px 14px">📝 '+esc(d.note)+'</div>';
   /* línea de tiempo */
   h+='<div class="sh"><h3>Ruta Del Día</h3><button class="btn s" data-act="explore">＋ Añadir</button></div><div class="tl">';
-  h+='<div class="pt"><div class="ic">🚐</div><div class="clip" style="flex:1"><div class="xs mut b">SALIDA · '+esc(d.start)+'</div><b class="clip">'+esc(c.from?c.from.n:'Define la salida')+'</b></div></div>';
+  h+='<div class="pt tap" data-act="editStart" role="button" tabindex="0"><div class="ic">🚐</div><div class="clip" style="flex:1"><div class="xs mut b">SALIDA · '+esc(d.start)+'</div><b class="clip">'+esc(c.from?c.from.n:'Define la salida')+'</b></div><span class="chip">✏️ Cambiar</span></div>';
   let li=0;const legs=c.legs||[];
   c.en.forEach(s=>{if(hasPt(s)){const lg=legs[li++];h+='<div class="leg">'+(lg?dur(lg.min)+' · '+Math.round(lg.km)+' km':'')+'</div>';}else h+='<div class="leg"></div>';h+=stopCard(i,s,tms[s.id]);});
-  (d.via||[]).forEach(p=>{h+='<div class="leg"></div><div class="pt"><div class="ic">📍</div><div style="flex:1" class="clip"><div class="xs mut b">DE PASO</div><b>'+esc(p.n)+'</b></div></div>';});
   const lg=legs[li];h+='<div class="leg">'+(lg?dur(lg.min)+' · '+Math.round(lg.km)+' km':'')+'</div>';
   const n=c.night;h+='<div class="pt dark" '+(n?'data-act="openNight" data-id="'+esc(n.id)+'" role="button" style="cursor:pointer"':'')+'><div class="ic">🏁</div><div style="flex:1;min-width:0"><div class="xs b" style="opacity:.7">LLEGADA · '+fmt(c.arrive)+'</div><b class="clip" style="display:block">'+esc(c.to?c.to.n:'Elige dónde dormir')+'</b></div>'+(n?'<span class="chip '+(+n.price?'a':'g')+'">'+(+n.price?money2(t,n.price):'Gratis')+'</span>':'')+'</div>';
   c.ad.forEach(s=>{h+='<div class="leg">En destino</div>'+stopCard(i,s,tms[s.id]);});
@@ -193,6 +192,25 @@ async function withGallery(o,draw){const cov=safeUrl(o&&o.photo),key=o&&o.id;con
   if(hasKey()&&hasPt(o)&&!/Traslado|Descanso/.test(cat))jobs.push(streetViews(o,1).then(l=>{L.sv=l;up();}).catch(()=>{}));
   if(o&&o.placeId&&hasKey())jobs.push(placeById(o.placeId).then(p=>{pl=p;if(mediaFail)return;const skip=(!o.photoSrc||o.photoSrc==='maps')?(o.photoIdx||0):-1;L.mp=gallery(p,3,1200).filter((x,k)=>k!==skip);up();}).catch(()=>{}));
   await Promise.all(jobs);}
+/* Orden de la ruta dentro de la hoja: se ve toda la ruta y la parada actual resaltada */
+function grpOf(d,s){return d.stops.filter(x=>x.on===s.on&&!!x.atDest===!!s.atDest);}
+function orderBox(i,id){const t=T(),c=calc(t,i),d=c.d,tms=stopTimes(t,c),f=findStop(id);if(!f)return '';const s=f.s;
+  if(!s.on)return '<div class="box2 sm mut">Es una opción: actívala con el interruptor para ponerla en la ruta.</div>';
+  const g=grpOf(d,s),k=g.indexOf(s);const row=(x,n)=>'<div class="orow'+(x.id===id?' me':'')+'"><span class="on">'+n+'</span><span class="clip" style="flex:1">'+catOf(x)[0]+' '+esc(x.n)+'</span><span class="xs mut">'+(tms[x.id]!=null?fmt(tms[x.id]):'')+'</span></div>';
+  let h='<div class="box2"><div class="row sp"><b>Orden En La Ruta</b><span class="xs mut">'+(s.atDest?'En destino':'En ruta')+'</span></div><div class="olist">';
+  if(!s.atDest){h+='<div class="orow fix"><span class="on">🚐</span><span class="clip" style="flex:1">Salida · '+esc(c.from?c.from.n:'—')+'</span><span class="xs mut">'+esc(d.start)+'</span></div>';g.forEach((x,n)=>{h+=row(x,n+1);});h+='<div class="orow fix"><span class="on">🏁</span><span class="clip" style="flex:1">Llegada · '+esc(c.to?c.to.n:'—')+'</span><span class="xs mut">'+fmt(c.arrive)+'</span></div>';}
+  else{h+='<div class="orow fix"><span class="on">🏁</span><span class="clip" style="flex:1">Llegada · '+esc(c.to?c.to.n:'—')+'</span><span class="xs mut">'+fmt(c.arrive)+'</span></div>';g.forEach((x,n)=>{h+=row(x,n+1);});}
+  h+='</div><div class="row nw" style="margin-top:10px"><button class="btn" style="flex:1" data-act="mv2" data-id="'+esc(id)+'" data-d="-1"'+(k<=0?' disabled':'')+'>▲ Subir'+(k>0?'<span class="xs mut" style="display:block;font-weight:500">antes de '+esc(g[k-1].n.slice(0,22))+'</span>':'')+'</button><button class="btn" style="flex:1" data-act="mv2" data-id="'+esc(id)+'" data-d="1"'+(k>=g.length-1?' disabled':'')+'>▼ Bajar'+(k<g.length-1?'<span class="xs mut" style="display:block;font-weight:500">después de '+esc(g[k+1].n.slice(0,22))+'</span>':'')+'</button></div></div>';
+  return h;}
+function mv2(id,dir){const f=findStop(id);if(!f)return;const g=grpOf(f.d,f.s),k=g.indexOf(f.s),o=g[k+dir];if(!o)return;
+  change(()=>{const a=f.d.stops.indexOf(f.s),b=f.d.stops.indexOf(o);f.d.stops[a]=o;f.d.stops[b]=f.s;},'Orden cambiado');
+  if(U.sheet&&U.sheet.type==='stop'&&U.sheet.id===id)openStop(id);}
+function editStart(){const t=T(),i=U.day,d=t.days[i],c=calc(t,i),first=i===0||!!d.from;
+  let h='<div class="grab"></div><div class="hd2"><h2>Salida · Día '+(i+1)+'</h2><button class="ib" data-act="closeSheet">✕</button></div><div class="sb">';
+  h+='<div class="box2"><div class="row sp nw"><b>Hora De Salida</b><span class="step big"><button data-act="startStep" data-d="-15">−15</button><input type="time" data-ch="dayStart" value="'+esc(d.start)+'" aria-label="Hora de salida"><button data-act="startStep" data-d="15">+15</button></span></div><div class="sm mut" style="margin-top:8px">Llegada estimada: <b>'+fmt(c.arrive)+'</b>'+(c.ss!=null?' · atardecer '+fmt(c.ss):'')+'</div></div>';
+  h+='<div class="box2"><b>Desde</b><div style="margin:6px 0 10px">🚐 '+esc(c.from?c.from.n:'Sin definir')+(first?'':' <span class="xs mut">(donde durmieron el día anterior)</span>')+'</div><label class="f w">Cambiar punto de salida<input type="search" data-ch="ntSearch" id="ntO" placeholder="Busca un lugar…"></label><div id="ntRes" class="row" style="margin-top:8px"></div><div class="row nw" style="margin-top:10px"><button class="btn pri" style="flex:1" data-act="setFrom">Usar Este Lugar</button>'+(d.from&&i>0?'<button class="btn" data-act="clearFrom">Salir De Donde Durmieron</button>':'')+'</div></div>';
+  h+='<div class="sm mut">Para recoger a alguien o hacer algo antes de arrancar, añádelo como actividad con ＋ Añadir: así cuenta su tiempo.</div></div>';
+  sheet(h,{type:'start'});}
 function openStop(id){let f=findStop(id);if(!f)return;const draw=(g,p)=>{f=findStop(id);if(!f)return closeSheet();const {s,i,d,k}=f,t=T();
   let h=galHtml(s,g,s.n,'Día '+(i+1)+' · '+(s.cat||''),catOf(s)[0])+'<div class="sb">';
   h+='<div class="row sp nw"><div class="row">'+(s.rating?'<span class="chip">★ '+s.rating+(s.ratingN?' · '+s.ratingN:'')+'</span>':'')+(s.atDest?'<span class="chip b">En Destino</span>':'<span class="chip">En Ruta</span>')+(+s.cost?'<span class="chip a">'+money(t,s.cost)+'</span>':'')+'</div><div class="row nw"><span class="sm b">'+(s.on?'En El Plan':'Opción')+'</span>'+sw(s.on,'data-act="toggle" data-id="'+esc(s.id)+'"')+'</div></div>';
@@ -201,7 +219,8 @@ function openStop(id){let f=findStop(id);if(!f)return;const draw=(g,p)=>{f=findS
   if(s.d||(p&&p.summary))h+='<p style="margin:0">'+esc(s.d||p.summary)+'</p>';
   if((s.acts||[]).length||s.when)h+='<div class="box2">'+((s.acts||[]).length?'<div class="xs mut b">QUÉ HACER</div><ul class="do">'+s.acts.map(a=>'<li>'+esc(a)+'</li>').join('')+'</ul>':'')+(s.when?'<div style="margin-top:8px"><span class="xs mut b">MEJOR MOMENTO</span><div>'+esc(s.when)+'</div></div>':'')+'</div>';
   h+='<div class="row sp nw"><span class="b">Tiempo Aquí</span><span class="step"><button data-act="stay" data-id="'+esc(s.id)+'" data-d="-15">−</button><span>'+dur(+s.stay)+'</span><button data-act="stay" data-id="'+esc(s.id)+'" data-d="15">+</button></span></div>';
-  h+='<div class="acts">'+(hasPt(s)?'<a class="btn grn" href="'+esc(safeUrl(s.gmaps)||gmapsQ(s.lat,s.lng))+'" target="_blank" rel="noopener">📍 Maps</a>':'')+'<button class="btn" data-act="atDest" data-id="'+esc(s.id)+'">'+(s.atDest?'↩ En Ruta':'🏁 En Destino')+'</button><button class="btn" data-act="mvStop" data-id="'+esc(s.id)+'" data-d="-1"'+(k===0?' disabled':'')+'>▲ Antes</button><button class="btn" data-act="mvStop" data-id="'+esc(s.id)+'" data-d="1"'+(k===d.stops.length-1?' disabled':'')+'>▼ Después</button></div>';
+  h+='<div class="acts">'+(hasPt(s)?'<a class="btn grn" href="'+esc(safeUrl(s.gmaps)||gmapsQ(s.lat,s.lng))+'" target="_blank" rel="noopener">📍 Maps</a>':'')+'<button class="btn" data-act="atDest" data-id="'+esc(s.id)+'">'+(s.atDest?'↩ En Ruta':'🏁 En Destino')+'</button></div>';
+  h+=orderBox(i,s.id);
   h+='<label class="f">Mover A Otro Día<select data-ch="moveTo" data-id="'+esc(s.id)+'"><option value="">Elige un día…</option>'+t.days.map((x,j)=>j===i?'':'<option value="'+j+'">Día '+(j+1)+' · '+esc(x.title)+'</option>').join('')+'</select></label>';
   h+='<button class="btn acc blk" data-act="aiStop1" data-id="'+esc(s.id)+'">✦ Preguntar A La IA</button>';
   h+='<details class="box2"><summary class="b" style="cursor:pointer">✏️ Editar</summary><div class="form" style="margin-top:10px"><label class="f w">Nombre<input type="text" data-ch="stopF" data-id="'+esc(s.id)+'" data-f="n" value="'+esc(s.n)+'"></label><label class="f">Categoría<select data-ch="stopF" data-id="'+esc(s.id)+'" data-f="cat">'+CATS.map(x=>'<option'+(x===s.cat?' selected':'')+'>'+x+'</option>').join('')+'</select></label><label class="f">Costo<input type="number" step="0.5" data-ch="stopF" data-id="'+esc(s.id)+'" data-f="cost" value="'+esc(s.cost||0)+'"></label><label class="f w">Descripción<textarea rows="2" data-ch="stopF" data-id="'+esc(s.id)+'" data-f="d">'+esc(s.d||'')+'</textarea></label><label class="f w">Qué Hacer (Uno Por Línea)<textarea rows="3" data-ch="stopActs" data-id="'+esc(s.id)+'">'+esc((s.acts||[]).join('\n'))+'</textarea></label><label class="f w">Mejor Momento<input type="text" data-ch="stopF" data-id="'+esc(s.id)+'" data-f="when" value="'+esc(s.when||'')+'"></label><label class="f w">Aviso<input type="text" data-ch="stopF" data-id="'+esc(s.id)+'" data-f="warn" value="'+esc(s.warn||'')+'"></label><label class="f w">Ubicación (Link De Maps O Coordenadas)<input type="text" data-ch="stopLoc" data-id="'+esc(s.id)+'" placeholder="'+(hasPt(s)?(+s.lat).toFixed(4)+', '+(+s.lng).toFixed(4):'')+'"></label></div><button class="btn dan blk" style="margin-top:12px" data-act="delStop" data-id="'+esc(s.id)+'">Eliminar Lugar</button></details></div>';
@@ -371,6 +390,10 @@ const A={
   mvStop:el=>{const f=findStop(el.dataset.id);if(!f)return;const j=f.k+(+el.dataset.d);if(j<0||j>=f.d.stops.length)return;change(()=>{const [s]=f.d.stops.splice(f.k,1);f.d.stops.splice(j,0,s);});},
   delStop:el=>{const f=findStop(el.dataset.id);if(!f)return;closeSheet();change(()=>{f.d.stops.splice(f.k,1);},f.s.n+' eliminado');},
   photos:el=>openPhotos(el.dataset.id),
+  mv2:el=>mv2(el.dataset.id,+el.dataset.d),editStart:()=>editStart(),
+  startStep:el=>{change(t=>{const d=t.days[U.day];d.start=fmt(Math.max(0,Math.min(1439,toMin(d.start||'09:00')+(+el.dataset.d))));});editStart();},
+  setFrom:()=>{const o=U.ntOrigin;if(!o){toast('Busca y elige un lugar primero');return;}change(t=>{t.days[U.day].from={n:o.n,lat:o.lat,lng:o.lng,placeId:o.placeId,photo:o.photo};},'Salida cambiada');U.ntOrigin=null;closeSheet();routesSoon();},
+  clearFrom:()=>{change(t=>{delete t.days[U.day].from;},'Sale de donde durmieron');closeSheet();routesSoon();},
   phPick:el=>{const id=el.dataset.id,st=PS[id];if(!st)return;const l=({maps:st.maps,wm:st.wiki,sv:st.sv,fl:st.fl,ov:st.ov})[el.dataset.src];const x=l&&l[+el.dataset.k];if(!x)return;setCover(id,{photo:x.url,src:el.dataset.src,credit:x.credit,i:x.i,pid:st.mapsPid});},
   phSearch:el=>{const id=el.dataset.id,st=PS[id];const q=($('phQ')&&$('phQ').value||'').trim();if(!st||!q)return;st.q=q;st.custom=true;st.wiki=null;st.maps=null;st.mErr='';st.mapsPid=null;st.fl=null;st.ov=null;phWiki(id);phMore(id,'ov');if(S.settings.flickrKey)phMore(id,'fl');},
   phMaps:el=>phMapsLoad(el.dataset.id),
@@ -418,7 +441,7 @@ let ntT;document.addEventListener('input',e=>{const el=e.target;if(el.id==='aiIn
   if(el.dataset.ch==='ntSearch'){clearTimeout(ntT);U.ntOrigin=null;const q=el.value.trim();if(q.length<3||!hasKey())return;ntT=setTimeout(async()=>{try{const r=await searchPlaces(q,null,4);$('ntRes').innerHTML=r.map(o=>'<button class="btn s" data-act="ntPick" data-id="'+esc(o.id)+'">📍 '+esc(o.n)+'</button>').join('');}catch(_){}} ,450);}});
 document.addEventListener('change',async e=>{const el=e.target,c=el.dataset.ch;if(!c||c==='ntSearch')return;const f=el.dataset.f;
   if(c==='phFile'){const file=el.files&&el.files[0];if(file)setUpload(el.dataset.id,file);el.value='';return;}
-  if(c==='dayStart')change(t=>{t.days[U.day].start=el.value;});
+  if(c==='dayStart'){change(t=>{t.days[U.day].start=el.value;});if(U.sheet&&U.sheet.type==='start')editStart();}
   else if(c==='dayF')change(t=>{t.days[U.day][f]=el.value;});
   else if(c==='dayFrom'){const p=parseCoords(el.value);if(!p)return toast('No encontré coordenadas');change(t=>{t.days[0].from={n:'Salida',lat:p.lat,lng:p.lng};},'Salida actualizada');}
   else if(c==='stopF'){const x=findStop(el.dataset.id);if(x)change(()=>{x.s[f]=f==='cost'?(+el.value||0):el.value;});}

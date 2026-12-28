@@ -239,3 +239,15 @@ ul.do{margin:6px 0 0;padding-left:18px}
 .harr.l{left:6px}.harr.r{right:6px}
 .hsw.sm .harr{width:30px;height:30px;font-size:20px}
 .hsw.galw .harr{background:rgba(0,0,0,.45);color:#fff;width:44px;height:44px}
+/* ---------- Orden en la ruta (hoja de parada) ---------- */
+.olist{display:flex;flex-direction:column;gap:4px;margin-top:10px}
+.orow{display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:12px;background:var(--surface);font-size:14px;min-width:0}
+.orow .on{width:26px;height:26px;border-radius:50%;display:grid;place-items:center;background:var(--surface2);font-size:12px;font-weight:700;flex:0 0 26px}
+.orow.fix{background:transparent;color:var(--muted)}
+.orow.me{background:var(--accent-soft);outline:2px solid var(--accent);font-weight:700}
+.orow.me .on{background:var(--accent);color:#fff}
+.pt.tap{cursor:pointer}
+.pt.tap:hover{background:var(--surface2)}
+.step.big{display:inline-flex;align-items:center;gap:6px}
+.step.big button{min-width:52px;min-height:44px;border-radius:12px;border:0;background:var(--surface2);font-weight:700;cursor:pointer}
+.step.big input{min-height:44px;border-radius:12px;border:1px solid var(--line);background:var(--surface);padding:0 8px;font-weight:700;font-size:16px}

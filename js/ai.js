@@ -1,7 +1,7 @@
 /* Asistente: Gemini o Claude API con herramientas que leen y editan el viaje y buscan lugares reales en Google */
-import {S,trip,plan,touch,newScenario,saveSettings} from './store.js?v=16';
-import {CATS,calc,statusOf,budget,dlabel,fmt,dur,fromOf,toOf,hasPt,uid,newDay,money} from './core.js?v=16';
-import {searchPlaces,placeCache} from './gmaps.js?v=16';
+import {S,trip,plan,touch,newScenario,saveSettings} from './store.js?v=17';
+import {CATS,calc,statusOf,budget,dlabel,fmt,dur,fromOf,toOf,hasPt,uid,newDay,money} from './core.js?v=17';
+import {searchPlaces,placeCache} from './gmaps.js?v=17';
 let log=[],onStep=()=>{};
 const D=n=>{const t=trip(),i=(+n||0)-1;if(!t.days[i])throw new Error('No existe el día '+n+' (el viaje tiene '+t.days.length+').');return i;};
 const findStop=(i,id)=>{const d=trip().days[i],k=d.stops.findIndex(s=>s.id===id);if(k<0)throw new Error('No encontré la parada '+id+' en el día '+(i+1)+'. Usa ver_dia.');return {d,k,s:d.stops[k]};};
@@ -63,7 +63,7 @@ async function gemini(msgs,key,model,signal){
     let r,j;for(const m of [model,'gemini-flash-lite-latest','gemini-flash-latest'].filter((x,i,a)=>a.indexOf(x)===i)){
       r=await fetch('https://generativelanguage.googleapis.com/v1beta/models/'+encodeURIComponent(m)+':generateContent',{method:'POST',signal,headers:{'Content-Type':'application/json','x-goog-api-key':key},body});
       j=await r.json();if(r.ok||![429,500,503].includes(r.status))break;}
-    if(!r.ok)throw new Error(r.status===429?'Llegaste al límite gratuito de Gemini por hoy (se renueva cada día).':(j.error&&j.error.message)||('Gemini HTTP '+r.status));
+    if(!r.ok){const em=(j.error&&j.error.message)||'';if(r.status===402||/credits are depleted|prepay|billing/i.test(em))throw new Error('Esta clave de Gemini es de un proyecto con facturación y pide créditos prepagados. Usa la clave GRATIS: en aistudio.google.com/apikey copia la clave del proyecto "Default Gemini Project" y pégala en ⚙️ Ajustes → Clave De Gemini.');throw new Error(r.status===429?'Llegaste al límite gratuito de Gemini por hoy (se renueva cada día).':em||('Gemini HTTP '+r.status));}
     const cand=j.candidates&&j.candidates[0];if(!cand||!cand.content)throw new Error('Gemini no respondió ('+(cand&&cand.finishReason||'sin contenido')+')');
     const parts=cand.content.parts||[];contents.push({role:'model',parts});
     const calls=parts.filter(p=>p.functionCall);

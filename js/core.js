@@ -1,6 +1,6 @@
 /* Núcleo puro: utilidades, fechas, sol, cálculo del día y presupuesto */
-export const CATS=['Mirador','Pueblo','Monumento','Castillo','Naturaleza','Caminata','Comida','Evento','Compras','Servicio','Traslado','Descanso'];
-export const CAT={Mirador:['🏔️','#3b7dd8'],Pueblo:['🏘️','#c4793a'],Monumento:['🏛️','#7a5cc4'],Castillo:['🏰','#5a6b7d'],Naturaleza:['🌲','#2f8f5b'],Caminata:['🥾','#3d9b6a'],Comida:['🍽️','#d1443a'],Antojo:['🍽️','#d1443a'],Evento:['✨','#c9962a'],Compras:['🛍️','#b0477a'],Servicio:['⛽','#2a8c9c'],Traslado:['🚇','#556270'],Descanso:['☕','#8a6a4f']};
+export const CATS=['Mirador','Pueblo','Monumento','Castillo','Naturaleza','Caminata','Comida','Evento','Compras','Encuentro','Servicio','Traslado','Descanso'];
+export const CAT={Mirador:['🏔️','#3b7dd8'],Pueblo:['🏘️','#c4793a'],Monumento:['🏛️','#7a5cc4'],Castillo:['🏰','#5a6b7d'],Naturaleza:['🌲','#2f8f5b'],Caminata:['🥾','#3d9b6a'],Comida:['🍽️','#d1443a'],Antojo:['🍽️','#d1443a'],Evento:['✨','#c9962a'],Compras:['🛍️','#b0477a'],Encuentro:['🤝','#8e6bd1'],Servicio:['⛽','#2a8c9c'],Traslado:['🚇','#556270'],Descanso:['☕','#8a6a4f']};
 export const DAYC=['#e4572e','#2d6cdf','#1f8a5b','#9b4dca','#d18a1f','#0f9fb0','#c2366b','#5b7d1a','#3949ab','#a0522d','#00897b','#6d4c41','#e91e63','#455a64'];
 export const catOf=s=>CAT[s&&s.cat]||['📍','#556270'];
 export const clone=o=>JSON.parse(JSON.stringify(o));
@@ -35,7 +35,7 @@ export function sunset(lat,lng,dt,tz){
 export const nightOf=d=>d&&d.nights&&d.nights.find(n=>n.id===d.night)||null;
 export function toOf(t,i){const d=t.days[i];return nightOf(d)||d.end||null;}
 export function fromOf(t,i){const d=t.days[i];if(d.from)return d.from;for(let j=i-1;j>=0;j--){const x=toOf(t,j);if(x)return x;}return null;}
-export const noPark=s=>s.nomap||!hasPt(s)||['Traslado','Servicio','Descanso'].includes(s.cat);
+export const noPark=s=>s.nomap||!hasPt(s)||['Traslado','Servicio','Descanso','Encuentro'].includes(s.cat);
 const bufStopOf=(t,d)=>d.buf&&d.buf.stop!=null&&d.buf.stop!==''?+d.buf.stop:+t.settings.bufStop;
 export const bufPctOf=(t,d)=>d.buf&&d.buf.pct!=null&&d.buf.pct!==''?+d.buf.pct:+t.settings.bufPct;
 export function visitOf(t,d,s){const b=s.buf!=null&&s.buf!==''?+s.buf:(noPark(s)||d.mode==='city'?0:bufStopOf(t,d));return (+s.stay||0)+b;}
@@ -107,3 +107,7 @@ export function newTrip(name,startDate,nDays,origin){
   for(let i=0;i<Math.max(1,nDays||1);i++)t.days.push(newDay('Día '+(i+1)));
   if(origin&&t.days[0])t.days[0].from=origin;return t;}
 export function newDay(title,start,mode){return {id:uid('d'),title:title||'Día Nuevo',road:'',start:start||'09:00',note:'',mode:mode||'drive',drive:{min:0,km:0},extraKm:0,arrival:'luz',buf:{stop:null,pct:null},tolls:[],links:[],stops:[],nights:[],night:null,avoidTolls:true};}
+
+/* Antes, los puntos "de paso" (como recoger a alguien) no tenían tiempo. Ahora todo es una actividad con su tiempo */
+export function migrateTrip(t){let ch=false;(t.days||[]).forEach(d=>{if(d.via&&d.via.length){const acts=d.via.filter(hasPt).map(p=>({id:uid('s'),n:p.n,cat:/recog|janeth|amig|famil|buscar a/i.test(p.n)?'Encuentro':'Servicio',d:p.d||'',lat:p.lat,lng:p.lng,placeId:p.placeId,photo:p.photo||'',det:0,km:0,stay:/recog|janeth/i.test(p.n)?30:10,cost:0,on:true,atDest:false,acts:[],when:'',warn:''}));
+  let k=-1;d.stops.forEach((s,j)=>{if(s.on&&!s.atDest)k=j;});d.stops.splice(k+1,0,...acts);delete d.via;ch=true;}});return ch;}
