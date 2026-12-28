@@ -1,5 +1,5 @@
 /* Google Maps Platform: mapa, lugares con fotos, rutas reales y peajes */
-import {MAPS_KEY,MAP_ID} from './config.js?v=10';
+import {MAPS_KEY,MAP_ID} from './config.js?v=11';
 export const G={ok:false,err:null,lib:{}};
 export const hasKey=()=>!!MAPS_KEY;
 let loading=null;
@@ -14,18 +14,20 @@ export function loadMaps(){
 }
 /* ---------- Lugares ---------- */
 export const placeCache={};
-const FIELDS=['id','displayName','location','photos','rating','userRatingCount','formattedAddress','googleMapsURI','primaryTypeDisplayName','editorialSummary'];
-function norm(p){const loc=p.location;const o={id:p.id,n:p.displayName||'',lat:loc?loc.lat():null,lng:loc?loc.lng():null,rating:p.rating||null,count:p.userRatingCount||0,addr:p.formattedAddress||'',uri:p.googleMapsURI||'',type:p.primaryTypeDisplayName||'',summary:p.editorialSummary||'',_p:p};
+/* Búsqueda: solo campos "Pro" (5,000 gratis al mes). Calificación y resumen ("Enterprise", 1,000 gratis) solo al abrir un lugar */
+const SFIELDS=['id','displayName','location','photos','formattedAddress','googleMapsURI','primaryTypeDisplayName'];
+const FIELDS=SFIELDS.concat(['rating','userRatingCount','editorialSummary']);
+function norm(p){const g=k=>{try{return p[k];}catch(e){return undefined;}};const loc=g('location');const o={id:p.id,n:g('displayName')||'',lat:loc?loc.lat():null,lng:loc?loc.lng():null,rating:g('rating')||null,count:g('userRatingCount')||0,addr:g('formattedAddress')||'',uri:g('googleMapsURI')||'',type:g('primaryTypeDisplayName')||'',summary:g('editorialSummary')||'',_p:p};
   o.photo=photoUrl(p,0,900);o.credit=credit(p,0);placeCache[o.id]=o;return o;}
 export function photoUrl(p,i,w){try{const ph=p.photos&&p.photos[i];return ph?ph.getURI({maxWidth:w||900}):'';}catch(e){return '';}}
 export function credit(p,i){try{const a=p.photos&&p.photos[i]&&p.photos[i].authorAttributions;return a&&a[0]?a[0].displayName:'';}catch(e){return '';}}
 export async function searchPlaces(q,near,max){
   if(!G.ok&&!(await loadMaps()))throw new Error(mapsErr());
-  const req={textQuery:q,fields:FIELDS,maxResultCount:max||12,language:'es'};
+  const req={textQuery:q,fields:SFIELDS,maxResultCount:max||12,language:'es'};
   if(near&&near.lat!=null)req.locationBias={center:{lat:+near.lat,lng:+near.lng},radius:Math.min(50000,near.radius||20000)};
   const {places}=await G.lib.p.Place.searchByText(req);return (places||[]).map(norm);}
-export async function placeById(id){if(placeCache[id]&&placeCache[id]._p)return placeCache[id];if(!G.ok&&!(await loadMaps()))throw new Error(mapsErr());
-  const p=new G.lib.p.Place({id});await p.fetchFields({fields:FIELDS});return norm(p);}
+export async function placeById(id){if(placeCache[id]&&placeCache[id]._full)return placeCache[id];if(!G.ok&&!(await loadMaps()))throw new Error(mapsErr());
+  const p=new G.lib.p.Place({id});await p.fetchFields({fields:FIELDS});const o=norm(p);o._full=1;return o;}
 export function gallery(o,n,w){const p=o&&o._p;if(!p||!p.photos)return [];return p.photos.slice(0,n||8).map((ph,i)=>({url:photoUrl(p,i,w||1000),credit:credit(p,i)}));}
 export const mapsErr=()=>G.err==='sin_clave'?'Falta configurar la clave de Google Maps.':G.err==='clave'?'Google rechazó la clave de Maps (revisa facturación y APIs activas).':'No se pudo cargar Google Maps. Revisa tu conexión.';
 /* Refresca la foto de una parada guardada cuando el enlace caduca */
@@ -50,3 +52,13 @@ export function makeMap(el,opts){const dark=document.documentElement.dataset.the
 export function marker(map,pos,html,z,onClick){const el=document.createElement('div');el.innerHTML=html;const m=new G.lib.mk.AdvancedMarkerElement({map,position:{lat:+pos.lat,lng:+pos.lng},content:el.firstElementChild||el,zIndex:z||1});if(onClick){m.addListener('click',onClick);}return m;}
 export function line(map,path,color,w,op){const under=new G.lib.m.Polyline({map,path,strokeColor:'#ffffff',strokeOpacity:op==null?.9:op*.8,strokeWeight:(w||5)+4,zIndex:1});const top=new G.lib.m.Polyline({map,path,strokeColor:color,strokeOpacity:op==null?1:op,strokeWeight:w||5,zIndex:2});return [under,top];}
 export function fit(map,pts,pad){if(!pts.length)return;const b=new G.lib.m.LatLngBounds();pts.forEach(p=>b.extend({lat:+p.lat,lng:+p.lng}));if(pts.length===1){map.setCenter(b.getCenter());map.setZoom(12);return;}map.fitBounds(b,pad||40);}
+
+/* ---------- Street View: fotos a nivel de calle mirando hacia el lugar (10,000 gratis al mes) ---------- */
+export async function streetViews(pt,n){if(!pt||pt.lat==null||!MAPS_KEY)return [];if(!G.ok&&!(await loadMaps()))return [];
+  if(!G.sv){const L=await google.maps.importLibrary('streetView');G.sv=new L.StreetViewService();}
+  const target=new G.lib.co.LatLng(+pt.lat,+pt.lng);let d=null;
+  for(const r of [60,250,800]){try{const res=await G.sv.getPanorama({location:target,radius:r,source:'outdoor',preference:'nearest'});if(res&&res.data&&res.data.location){d=res.data;break;}}catch(e){}}
+  if(!d)return [];const pl=d.location.latLng,sp=G.lib.ge.spherical;
+  const far=sp.computeDistanceBetween(pl,target)>12;const h=far?sp.computeHeading(pl,target):((d.tiles&&d.tiles.centerHeading)||0);
+  return [h,h-75,h+75,h+180].slice(0,n||3).map((x,i)=>({url:'https://maps.googleapis.com/maps/api/streetview?size=640x400&pano='+encodeURIComponent(d.location.pano)+'&heading='+Math.round(((x%360)+360)%360)+'&fov=85&pitch=3&key='+MAPS_KEY,
+    credit:'Google Street View'+(d.imageDate?' · '+d.imageDate:'')+(i?' · otro ángulo':''),src:'sv',i}));}

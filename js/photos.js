@@ -3,7 +3,7 @@
    - Google Imágenes: Google no ofrece una API abierta para esto, así que se abre la búsqueda
      y la foto elegida se trae con "Pegar" (link o imagen copiada) o "Subir"
    - Google Maps (Places) vive en gmaps.js */
-import {hav} from './core.js?v=10';
+import {hav} from './core.js?v=11';
 const WM='https://commons.wikimedia.org/w/api.php';
 const strip=h=>String(h||'').replace(/<[^>]*>/g,'').replace(/\s+/g,' ').trim();
 const BAD=/(\bmap\b|\bmapa\b|\bcarte\b|\bplan\b|logo|blason|coat of arms|\bflag\b|drapeau|diagram|\.svg|signature|panneau|\bicon|locator|location map|relief map|plaque)/i;
@@ -71,4 +71,34 @@ export async function readClip(){
   if(navigator.clipboard&&navigator.clipboard.readText){try{const t=await navigator.clipboard.readText();if(t)return {text:t};}catch(e){}}
   return null;}
 
-export const SRCN={maps:'Google Maps',wm:'Wikimedia',web:'Google Imágenes',user:'Tu Foto'};
+export const SRCN={maps:'Google Maps',wm:'Wikimedia',web:'Google Imágenes',user:'Tu Foto',sv:'Street View',fl:'Flickr',ov:'Openverse'};
+
+/* ---------- Flickr: fotos de viajeros tomadas en el lugar (clave gratis) ---------- */
+const enc=encodeURIComponent;
+export async function flickrPhotos(s,key,n,query){if(!key)return [];n=n||15;
+  const has=s&&s.lat!=null&&isFinite(+s.lat);const q=String(query||s.q||s.n||'').replace(/\(.*?\)/g,' ').replace(/\s+/g,' ').trim();
+  const base='https://api.flickr.com/services/rest/?method=flickr.photos.search&format=json&nojsoncallback=1&api_key='+enc(key)+'&media=photos&content_type=1&safe_search=1&extras='+enc('url_l,url_c,owner_name,geo,tags')+'&per_page='+n;
+  const urls=[];if(q)urls.push(base+'&text='+enc(q)+'&sort=relevance'+(has&&!query?'&lat='+(+s.lat)+'&lon='+(+s.lng)+'&radius=8&radius_units=km':''));
+  if(has&&!query)urls.push(base+'&lat='+(+s.lat)+'&lon='+(+s.lng)+'&radius=0.6&radius_units=km&sort=interestingness-desc');
+  const kw=words(q);const out=[],seen=new Set();
+  for(const u of urls){let j;try{const r=await fetch(u);j=await r.json();}catch(e){continue;}
+    if(j.stat!=='ok'){if(j.code===100)throw new Error('La clave de Flickr no es válida');continue;}
+    (j.photos&&j.photos.photo||[]).forEach(p=>{const url=p.url_l||p.url_c;if(!url||seen.has(url))return;seen.add(url);
+      const lat=+p.latitude||null,lng=+p.longitude||null,near=has&&lat?hav({lat,lng},{lat:+s.lat,lng:+s.lng}):null;
+      const hit=kw.filter(w=>words((p.title||'')+' '+(p.tags||'')).includes(w)).length;
+      out.push({url,full:url,page:'https://www.flickr.com/photos/'+p.owner+'/'+p.id,title:p.title||'',credit:(p.ownername?p.ownername+' · ':'')+'Flickr',lat,lng,near,hit,src:'fl'});});}
+  return out.slice(0,n+6);}
+
+/* ---------- Openverse: fotos libres de muchos sitios (sin clave) ---------- */
+export async function openversePhotos(s,n,query){const q=String(query||s.q||s.n||'').replace(/\(.*?\)/g,' ').replace(/\s+/g,' ').trim();if(!q)return [];
+  let j;try{const r=await fetch('https://api.openverse.org/v1/images/?q='+enc(q)+'&page_size='+(n||16)+'&mature=false');if(!r.ok)return [];j=await r.json();}catch(e){return [];}
+  const kw=words(q);
+  return (j.results||[]).filter(x=>(x.width||900)>=600&&x.url&&/^https:/i.test(x.url)).map(x=>({url:x.url,full:x.url,page:x.foreign_landing_url||'',title:x.title||'',
+    credit:(x.creator?String(x.creator).slice(0,40)+' · ':'')+(x.source||'Openverse')+(x.license?' · CC '+String(x.license).toUpperCase():''),
+    hit:kw.filter(w=>words((x.title||'')+' '+((x.tags||[]).map(t=>t.name).join(' '))).includes(w)).length,src:'ov'}));}
+
+/* Mejor foto gratis: Flickr (si hay clave) y luego Wikimedia */
+export async function bestFree(s,flKey){
+  if(flKey){try{const l=await flickrPhotos(s,flKey,12);const kw=words(s.q||s.n),need=kw.length<=2?kw.length:Math.ceil(kw.length*.6);
+    const x=l.find(p=>need>0&&p.hit>=need&&(p.near==null||p.near<10))||l.find(p=>p.near!=null&&p.near<0.4&&!/Antojo|Comida|Servicio/.test(s.cat||''));if(x)return x;}catch(e){}}
+  const w=await bestWiki(s);return w;}

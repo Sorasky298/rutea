@@ -1,9 +1,9 @@
-import {S,setHooks,hist,trip,plan,planId,plansOf,trips,change,undo,touch,openTrip,closeTrip,createTrip,newScenario,useScenario,renameScenario,deleteScenario,deleteTrip,importTrip,newEmptyTrip,initFirebase,login,loginWithIdToken,logout,photoPut,fbReady,saveSettings,snapshotAll,restoreAll} from './store.js?v=10';
-import {CATS,CAT,DAYC,catOf,clone,esc,safeUrl,uid,toMin,fmt,dur,DOW,MON,dateOf,dlabel,isoOf,hasPt,hav,gmapsQ,parseCoords,nightOf,toOf,fromOf,drivePts,routeKey,routeOk,calc,stopTimes,statusOf,lvlColor,lvlIcon,budget,money,money2,dirUrl,newDay} from './core.js?v=10';
-import {wikiPhotos,bestWiki,gImagesUrl,cleanImgUrl,probeImg,shrink,readClip,SRCN} from './photos.js?v=10';
-import {G,hasKey,loadMaps,searchPlaces,placeById,placeCache,gallery,photoUrl,mapsErr,computeRoute,decode,makeMap,marker,line,fit} from './gmaps.js?v=10';
-import {ask,aiReady} from './ai.js?v=10';
-import {APP_NAME,GOOGLE_CLIENT_ID} from './config.js?v=10';
+import {S,setHooks,hist,trip,plan,planId,plansOf,trips,change,undo,touch,openTrip,closeTrip,createTrip,newScenario,useScenario,renameScenario,deleteScenario,deleteTrip,importTrip,newEmptyTrip,initFirebase,login,loginWithIdToken,logout,photoPut,fbReady,saveSettings,snapshotAll,restoreAll} from './store.js?v=11';
+import {CATS,CAT,DAYC,catOf,clone,esc,safeUrl,uid,toMin,fmt,dur,DOW,MON,dateOf,dlabel,isoOf,hasPt,hav,gmapsQ,parseCoords,nightOf,toOf,fromOf,drivePts,routeKey,routeOk,calc,stopTimes,statusOf,lvlColor,lvlIcon,budget,money,money2,dirUrl,newDay} from './core.js?v=11';
+import {wikiPhotos,bestWiki,bestFree,flickrPhotos,openversePhotos,gImagesUrl,cleanImgUrl,probeImg,shrink,readClip,SRCN} from './photos.js?v=11';
+import {G,hasKey,loadMaps,searchPlaces,placeById,placeCache,gallery,photoUrl,streetViews,mapsErr,computeRoute,decode,makeMap,marker,line,fit} from './gmaps.js?v=11';
+import {ask,aiReady} from './ai.js?v=11';
+import {APP_NAME,GOOGLE_CLIENT_ID} from './config.js?v=11';
 const $=id=>document.getElementById(id);
 const U={screen:S.tripId?'trip':'home',view:'dia',day:0,mapDay:null,exp:{q:'',cat:'Miradores',res:[],busy:false,err:'',near:null},chat:[],aiBusy:false,steps:[],draft:'',sheet:null,rseg:'viaje',allPlaces:false};
 const MOB=()=>!matchMedia('(min-width:1000px)').matches;
@@ -179,12 +179,17 @@ function closeSheet(){$('sheet').innerHTML='';document.body.style.overflow='';U.
 const findStop=id=>{const t=T();for(let i=0;i<t.days.length;i++){const k=t.days[i].stops.findIndex(s=>s.id===id);if(k>=0)return {i,k,d:t.days[i],s:t.days[i].stops[k]};}return null;};
 function galHtml(o,list,title,sub,emoji){const g=list&&list.length?list:(o&&o.photo?[{url:o.photo,credit:''}]:[]);
   return '<div class="gwrap"><button class="ib x glass" data-act="closeSheet" aria-label="Cerrar" style="background:rgba(0,0,0,.35);color:#fff">✕</button>'+(g.length>1?'<span class="chip k cnt">'+g.length+' fotos ›</span>':'')+'<div class="gal">'+(g.length?g.map(x=>'<div class="g"><img src="'+esc(x.url)+'" alt="" loading="lazy" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover">'+(x.credit?'<span>Foto: '+esc(x.credit)+'</span>':'')+'</div>').join(''):'<div class="g ph-empty" style="'+bgOf(o)+'">'+(emoji||'📍')+'</div>')+'</div><div class="ttl"><div class="xs b" style="opacity:.85">'+esc(sub||'')+'</div><h2>'+esc(title)+'</h2></div></div>';}
-async function withGallery(o,draw){const cov=safeUrl(o&&o.photo),key=o&&o.id;let mp=[],wk=[],pl;
+async function withGallery(o,draw){const cov=safeUrl(o&&o.photo),key=o&&o.id;const L={mp:[],fl:[],sv:[],wk:[],ov:[]};let pl;
   const base=cov?[{url:cov,credit:o.photoCredit||SRCN[o.photoSrc]||''}]:[];
-  const merged=()=>{const seen=new Set(),out=[];[...base,...mp,...wk].forEach(x=>{if(x&&x.url&&!seen.has(x.url)){seen.add(x.url);out.push(x);}});return out;};
-  const live=()=>U.sheet&&U.sheet.id===key;draw(base);
-  const noWiki=/Servicio|Traslado|Descanso|Antojo|Comida/.test(o&&o.cat||'');const jobs=[noWiki?Promise.resolve():wikiPhotos(o,12).then(l=>{wk=l.filter(x=>x.hit>0||(x.near!=null&&x.near<0.6)).map(x=>({url:x.url,credit:x.credit}));if(live())draw(merged(),pl);}).catch(()=>{})];
-  if(o&&o.placeId&&hasKey())jobs.push(placeById(o.placeId).then(p=>{pl=p;const skip=(!o.photoSrc||o.photoSrc==='maps')?(o.photoIdx||0):-1;mp=gallery(p,6,1200).filter((x,k)=>k!==skip);if(live())draw(merged(),pl);}).catch(()=>{}));
+  const merged=()=>{const seen=new Set(),out=[];[...base,...L.mp,...L.fl,...L.sv,...L.wk,...L.ov].forEach(x=>{if(x&&x.url&&!seen.has(x.url)){seen.add(x.url);out.push(x);}});return out;};
+  const live=()=>U.sheet&&U.sheet.id===key;draw(base);const up=()=>{if(live())draw(merged(),pl);};
+  const cat=o&&o.cat||'',minor=/Servicio|Traslado|Descanso|Antojo|Comida/.test(cat),fk=S.settings.flickrKey;
+  const jobs=[];
+  if(!minor)jobs.push(wikiPhotos(o,12).then(l=>{L.wk=l.filter(x=>x.hit>0||(x.near!=null&&x.near<0.6));up();}).catch(()=>{}));
+  if(!minor)jobs.push(openversePhotos(o,12).then(l=>{L.ov=l.filter(x=>x.hit>0).slice(0,6);up();}).catch(()=>{}));
+  if(fk&&!/Traslado|Descanso/.test(cat))jobs.push(flickrPhotos(o,fk,12).then(l=>{L.fl=l.filter(x=>x.hit>0||(x.near!=null&&x.near<0.8)).slice(0,8);up();}).catch(()=>{}));
+  if(hasKey()&&hasPt(o)&&!/Traslado|Descanso/.test(cat))jobs.push(streetViews(o,2).then(l=>{L.sv=l;up();}).catch(()=>{}));
+  if(o&&o.placeId&&hasKey())jobs.push(placeById(o.placeId).then(p=>{pl=p;const skip=(!o.photoSrc||o.photoSrc==='maps')?(o.photoIdx||0):-1;L.mp=gallery(p,4,1200).filter((x,k)=>k!==skip);up();}).catch(()=>{}));
   await Promise.all(jobs);}
 function openStop(id){let f=findStop(id);if(!f)return;const draw=(g,p)=>{f=findStop(id);if(!f)return closeSheet();const {s,i,d,k}=f,t=T();
   let h=galHtml(s,g,s.n,'Día '+(i+1)+' · '+(s.cat||''),catOf(s)[0])+'<div class="sb">';
@@ -221,6 +226,7 @@ function openSettings(){const st=S.settings,t=S.screen==='trip'||U.screen==='tri
   let h='<div class="grab"></div><div class="hd2"><h2>Ajustes</h2><button class="ib" data-act="closeSheet">✕</button></div><div class="sb">';
   h+='<div class="box2">'+(S.user?'<div class="login">'+(S.user.photo?'<img src="'+esc(S.user.photo)+'" alt="">':'')+'<div style="flex:1;min-width:0"><b class="clip">'+esc(S.user.name||'')+'</b><div class="xs mut clip">'+esc(S.user.email||'')+'</div></div><button class="btn s" data-act="logout">Salir</button></div>':fbReady()?'<div class="row sp nw"><div><b>Sin Sesión</b><div class="xs mut">Entra para sincronizar celular y PC</div></div><div class="gsi" style="min-height:40px"></div></div><button class="btn s out" style="margin-top:8px" data-act="login">Otra Forma De Entrar</button>':'<div class="sm mut">Guardado en este dispositivo.</div>')+'</div>';
   h+='<div class="box2"><b>Asistente IA</b><div class="seg" style="margin:10px 0"><button data-act="prov" data-v="gemini" aria-pressed="'+(st.aiProvider!=='claude')+'">Gemini</button><button data-act="prov" data-v="claude" aria-pressed="'+(st.aiProvider==='claude')+'">Claude</button></div><div class="form">'+(st.aiProvider==='claude'?'<label class="f w">Clave De Claude API<input type="password" data-ch="setS" data-f="claudeKey" value="'+esc(st.claudeKey)+'" placeholder="sk-ant-…" autocomplete="off"></label><label class="f w">Modelo<input type="text" data-ch="setS" data-f="claudeModel" value="'+esc(st.claudeModel)+'"></label><div class="xs mut w">Se consigue en <a href="https://console.anthropic.com/settings/keys" target="_blank" rel="noopener" style="text-decoration:underline">console.anthropic.com</a>. Pago por uso.</div>':'<label class="f w">Clave De Gemini<input type="password" data-ch="setS" data-f="geminiKey" value="'+esc(st.geminiKey)+'" placeholder="Pega tu clave (AQ.… o AIza…)" autocomplete="off"></label><label class="f w">Modelo<input type="text" data-ch="setS" data-f="geminiModel" value="'+esc(st.geminiModel)+'"></label><div class="xs mut w">Se consigue en <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener" style="text-decoration:underline">aistudio.google.com</a>.</div>')+'</div><div class="xs mut" style="margin-top:8px">Tus claves se guardan solo en tu cuenta.</div></div>';
+  h+='<div class="box2"><b>📸 Fotos Extra Gratis</b><div class="form" style="margin-top:10px"><label class="f w">Clave De Flickr<input type="password" data-ch="setS" data-f="flickrKey" value="'+esc(st.flickrKey||'')+'" placeholder="Pega tu clave de Flickr" autocomplete="off"></label><div class="xs mut w">Gratis para uso personal: créala en <a href="https://www.flickr.com/services/apps/create/apply/" target="_blank" rel="noopener" style="text-decoration:underline">flickr.com/services/apps/create</a> → "Apply For A Non-Commercial Key". Street View, Wikimedia y Openverse ya funcionan sin clave.</div></div></div>';
   h+='<div class="box2"><b>Apariencia</b><div class="seg" style="margin-top:10px">'+[['auto','Automático'],['light','Claro'],['dark','Oscuro']].map(x=>'<button data-act="theme" data-v="'+x[0]+'" aria-pressed="'+((st.theme||'auto')===x[0])+'">'+x[1]+'</button>').join('')+'</div></div>';
   if(t){const S2=t.settings;h+='<div class="box2"><b>Este Viaje</b><div class="form" style="margin-top:10px"><label class="f w">Nombre<input type="text" data-ch="tripF" data-f="name" value="'+esc(t.name)+'"></label><label class="f">Inicio<input type="date" data-ch="tripF" data-f="startDate" value="'+esc(t.startDate)+'"></label><label class="f">Moneda<input type="text" data-ch="tripF" data-f="currency" value="'+esc(t.currency||'€')+'"></label><label class="f">Horas UTC (Atardecer)<input type="number" step="0.5" data-ch="tripF" data-f="utcOffset" value="'+esc(t.utcOffset!=null?t.utcOffset:1)+'"></label><label class="f">Holgura Manejo %<input type="number" data-ch="set" data-f="bufPct" value="'+esc(S2.bufPct)+'"></label><label class="f">Holgura Parada Min<input type="number" data-ch="set" data-f="bufStop" value="'+esc(S2.bufStop)+'"></label><label class="f">Tope Mín.<input type="number" data-ch="cap" data-k="0" value="'+esc((t.budgetCap||[0,0])[0])+'"></label><label class="f">Tope Máx.<input type="number" data-ch="cap" data-k="1" value="'+esc((t.budgetCap||[0,0])[1])+'"></label><label class="f w">Vehículo<input type="text" data-ch="veh" data-f="n" value="'+esc((t.vehicle||{}).n||'')+'"></label><label class="f w">Notas Del Vehículo<input type="text" data-ch="veh" data-f="notes" value="'+esc((t.vehicle||{}).notes||'')+'"></label><label class="f">Fianza<input type="number" data-ch="veh" data-f="deposit" value="'+esc((t.vehicle||{}).deposit||0)+'"></label></div><div class="row" style="margin-top:12px"><button class="btn s" data-act="photosAll">📷 Traer Fotos De Google</button><button class="btn s" data-act="exportJson">⬇️ Descargar</button><button class="btn s dan" data-act="delTrip">Eliminar Viaje</button></div></div>';}
   h+='</div>';sheet(h,{type:'settings'});gsiRender();}
@@ -249,17 +255,28 @@ function openPhotos(id){const o=findAny(id);if(!o)return;
       '<div class="row nw" style="margin-top:10px"><input type="url" id="phUrl" placeholder="…o pega aquí el link de la imagen" style="flex:1"><button class="btn" data-act="phUrl" data-id="'+esc(id)+'">Usar</button></div></div>';
     h+='<div class="row sp"><b>📍 Google Maps</b><span class="xs mut">'+(st.maps&&st.maps.length?st.maps.length+' fotos · ':'')+'Tope diario</span></div>';
     if(st.mBusy)h+='<div class="sm mut">Cargando fotos de Google Maps…</div>';else if(st.maps&&st.maps.length)h+=grid(st.maps,'maps');else if(st.mErr)h+='<div class="sm mut">'+esc(st.mErr)+'</div>';else h+='<button class="btn out blk" data-act="phMaps" data-id="'+esc(id)+'">📍 Cargar Fotos De Google Maps</button>';
+    h+='<div class="row sp"><b>🛣️ Street View</b><span class="xs mut">10,000 gratis al mes</span></div>';
+    if(st.svBusy)h+='<div class="sm mut">Buscando la calle más cercana…</div>';else if(st.sv&&st.sv.length)h+=grid(st.sv,'sv');else if(st.sv)h+='<div class="sm mut">No hay Street View cerca de este punto.</div>';
+    h+='<div class="row sp"><b>📸 Flickr</b><span class="xs mut">Fotos de viajeros · Gratis</span></div>';
+    if(!S.settings.flickrKey)h+='<div class="sm mut">Agrega tu clave gratis de Flickr en <button class="btn s" data-act="settings">⚙️ Ajustes</button> para ver fotos de viajeros en este lugar.</div>';
+    else if(st.flBusy)h+='<div class="sm mut">Buscando en Flickr…</div>';else if(st.fl&&st.fl.length)h+=grid(st.fl,'fl');else if(st.flErr)h+='<div class="sm mut">'+esc(st.flErr)+'</div>';else if(st.fl)h+='<div class="sm mut">Flickr no tiene fotos con ese nombre aquí.</div>';
     h+='<div class="row sp"><b>🏛️ Wikimedia</b><span class="xs mut">Gratis · Sin límite</span></div>';
     if(st.wBusy)h+='<div class="sm mut">Buscando fotos…</div>';else if(st.wiki&&st.wiki.length)h+=grid(st.wiki,'wm');else if(st.wiki)h+='<div class="sm mut">No hay fotos con ese nombre. Prueba otro (el pueblo, el lago, el monumento).</div>';
+    h+='<div class="row sp"><b>🔍 Openverse</b><span class="xs mut">Fotos libres · Gratis</span></div>';
+    if(st.ovBusy)h+='<div class="sm mut">Buscando…</div>';else if(st.ov&&st.ov.length)h+=grid(st.ov,'ov');else if(st.ov)h+='<div class="sm mut">Sin resultados con ese nombre.</div>';
     if(cur)h+='<button class="btn dan blk" data-act="phClear" data-id="'+esc(id)+'">Quitar Portada</button>';
     h+='</div>';
     const sh=document.querySelector('.sheet');if(sh&&U.sheet&&U.sheet.type==='photos'&&U.sheet.id===id){const sc=sh.scrollTop;sh.innerHTML=h;sh.scrollTop=sc;}else sheet(h,{type:'photos',id});};
   st.draw=draw;draw();
   if(!st.wiki&&!st.wBusy)phWiki(id);
+  if(!st.sv&&!st.svBusy)phMore(id,'sv');if(!st.fl&&!st.flBusy&&S.settings.flickrKey)phMore(id,'fl');if(!st.ov&&!st.ovBusy)phMore(id,'ov');
   if(!st.maps&&!st.mBusy&&!st.mErr&&o.placeId&&hasKey())phMapsLoad(id);}
 const phLive=id=>U.sheet&&U.sheet.type==='photos'&&U.sheet.id===id;
 async function phWiki(id){const st=PS[id],o=findAny(id);if(!st||!o)return;st.wBusy=true;if(phLive(id))st.draw();
   try{st.wiki=await wikiPhotos(o,18,st.custom?st.q:'');}catch(e){st.wiki=[];}st.wBusy=false;if(phLive(id))st.draw();}
+async function phMore(id,k){const st=PS[id],o=findAny(id);if(!st||!o)return;st[k+'Busy']=true;if(phLive(id))st.draw();
+  try{st[k]=k==='sv'?(hasKey()&&hasPt(o)?await streetViews(o,4):[]):k==='fl'?await flickrPhotos(o,S.settings.flickrKey,18,st.custom?st.q:''):await openversePhotos(o,18,st.custom?st.q:'');if(k==='fl')st.flErr='';}
+  catch(e){st[k]=[];if(k==='fl')st.flErr=e.message;}st[k+'Busy']=false;if(phLive(id))st.draw();}
 async function phMapsLoad(id){const st=PS[id],o=findAny(id);if(!st||!o)return;if(!hasKey()){st.mErr='Falta la clave de Google Maps.';return st.draw();}
   st.mBusy=true;st.mErr='';if(phLive(id))st.draw();
   try{let p=null;if(o.placeId&&!st.custom)p=await placeById(o.placeId);
@@ -305,12 +322,12 @@ async function photosAll(auto){if(photoBusy||(auto&&U.screen!=='trip'))return;co
   const skip=s=>!s||s.nomap||!hasPt(s)||['Traslado','Servicio','Descanso'].includes(s.cat);const all=[];
   t.days.forEach(d=>{const n=nightOf(d);if(n)all.push(n);});t.days.forEach(d=>d.stops.forEach(s=>{if(s.on)all.push(s);}));t.days.forEach(d=>{(d.nights||[]).forEach(n=>all.push(n));d.stops.forEach(s=>all.push(s));});
   const items=[...new Set(all)].filter(s=>!skip(s));
-  const A1=items.filter(s=>!s.pick&&s.wf!==3&&(!safeUrl(s.photo)||s.photoSrc==='wm')),A2=hasKey()&&!photoCap?items.filter(s=>!s.pick&&!s.placeId&&!s.pf&&(!safeUrl(s.photo)||s.photoSrc==='wm')):[];
+  const WFV=S.settings.flickrKey?4:3;const A1=items.filter(s=>!s.pick&&(s.wf||0)<WFV&&(!safeUrl(s.photo)||s.photoSrc==='wm'||s.photoSrc==='fl')),A2=hasKey()&&!photoCap?items.filter(s=>!s.pick&&!s.placeId&&!s.pf&&(!safeUrl(s.photo)||s.photoSrc==='wm'||s.photoSrc==='fl')):[];
   if(!A1.length&&!A2.length){if(!auto)toast('Todo tiene foto');return;}
   photoBusy=true;let n1=0,n2=0;
   /* 1) Wikimedia: gratis y sin tope, llena todo de inmediato */
   for(let k=0;k<A1.length;k+=4){if(T()!==t)break;
-    await Promise.all(A1.slice(k,k+4).map(async s=>{try{const x=await bestWiki(s);s.wf=3;const mine=!safeUrl(s.photo)||s.photoSrc==='wm';if(x&&mine){if(s.photo!==x.url)n1++;s.photo=x.url;s.photoSrc='wm';s.photoCredit=x.credit;}else if(mine&&s.photoSrc==='wm'){s.photo='';s.photoSrc='';}}catch(e){}}));
+    await Promise.all(A1.slice(k,k+4).map(async s=>{try{const x=await bestFree(s,S.settings.flickrKey);s.wf=S.settings.flickrKey?4:3;const mine=!safeUrl(s.photo)||s.photoSrc==='wm'||s.photoSrc==='fl';if(x&&mine){if(s.photo!==x.url)n1++;s.photo=x.url;s.photoSrc=x.src||'wm';s.photoCredit=x.credit;}else if(mine&&(s.photoSrc==='wm'||s.photoSrc==='fl')){s.photo='';s.photoSrc='';}}catch(e){}}));
     if(n1&&k%16===12){touch();render({keep:true});}}
   if(n1){touch();render({keep:true});}
   /* 2) Google Maps: la foto del lugar exacto, hasta el tope diario */
@@ -319,7 +336,7 @@ async function photosAll(auto){if(photoBusy||(auto&&U.screen!=='trip'))return;co
       if(o&&hav(o,s)<8){s.placeId=o.id;s.rating=o.rating;s.ratingN=o.count;s.gmaps=o.uri;if(o.photo&&s.photoSrc!=='user'&&s.photoSrc!=='web'){s.photo=o.photo;s.photoSrc='maps';s.photoIdx=0;s.photoCredit=o.credit||'';n2++;}}}
     catch(e){const q=/quota|RESOURCE_EXHAUSTED|429/i.test(e.message);photoCap=true;if(!auto||q)toast(q?'Tope diario de Google Maps: mañana sigue. Las demás quedaron con Wikimedia.':e.message);break;}
     if(k%6===5){touch();render({keep:true});}}
-  photoBusy=false;touch();render({keep:true});if(!auto||n1+n2)toast('Fotos nuevas: '+n1+' Wikimedia · '+n2+' Google Maps');}
+  photoBusy=false;touch();render({keep:true});if(!auto||n1+n2)toast('Fotos nuevas: '+n1+' gratis · '+n2+' Google Maps');}
 /* Foto caducada: se pide de nuevo a Google */
 document.addEventListener('error',async e=>{const im=e.target;if(!(im instanceof HTMLImageElement)||!im.dataset.pid||im.dataset.retry)return;im.dataset.retry='1';
   try{const o=await placeById(im.dataset.pid);let nu='';const t=T();if(t)t.days.forEach(d=>{d.stops.concat(d.nights||[]).forEach(s=>{if(s.placeId===o.id&&(!s.photoSrc||s.photoSrc==='maps')){s.photo=photoUrl(o._p,s.photoIdx||0,900)||o.photo;nu=nu||s.photo;}});});if(nu||o.photo){im.src=nu||o.photo;touch();}}catch(_){}},true);
@@ -340,8 +357,8 @@ const A={
   mvStop:el=>{const f=findStop(el.dataset.id);if(!f)return;const j=f.k+(+el.dataset.d);if(j<0||j>=f.d.stops.length)return;change(()=>{const [s]=f.d.stops.splice(f.k,1);f.d.stops.splice(j,0,s);});},
   delStop:el=>{const f=findStop(el.dataset.id);if(!f)return;closeSheet();change(()=>{f.d.stops.splice(f.k,1);},f.s.n+' eliminado');},
   photos:el=>openPhotos(el.dataset.id),
-  phPick:el=>{const id=el.dataset.id,st=PS[id];if(!st)return;const l=el.dataset.src==='maps'?st.maps:st.wiki;const x=l&&l[+el.dataset.k];if(!x)return;setCover(id,{photo:x.url,src:el.dataset.src,credit:x.credit,i:x.i,pid:st.mapsPid});},
-  phSearch:el=>{const id=el.dataset.id,st=PS[id];const q=($('phQ')&&$('phQ').value||'').trim();if(!st||!q)return;st.q=q;st.custom=true;st.wiki=null;st.maps=null;st.mErr='';st.mapsPid=null;phWiki(id);},
+  phPick:el=>{const id=el.dataset.id,st=PS[id];if(!st)return;const l=({maps:st.maps,wm:st.wiki,sv:st.sv,fl:st.fl,ov:st.ov})[el.dataset.src];const x=l&&l[+el.dataset.k];if(!x)return;setCover(id,{photo:x.url,src:el.dataset.src,credit:x.credit,i:x.i,pid:st.mapsPid});},
+  phSearch:el=>{const id=el.dataset.id,st=PS[id];const q=($('phQ')&&$('phQ').value||'').trim();if(!st||!q)return;st.q=q;st.custom=true;st.wiki=null;st.maps=null;st.mErr='';st.mapsPid=null;st.fl=null;st.ov=null;phWiki(id);phMore(id,'ov');if(S.settings.flickrKey)phMore(id,'fl');},
   phMaps:el=>phMapsLoad(el.dataset.id),
   phPaste:async el=>{const id=el.dataset.id;const c=await readClip();if(!c){toast('No pude leer el portapapeles: pega el link en el campo');const i=$('phUrl');if(i)i.focus();return;}if(c.blob)return setUpload(id,c.blob);setWeb(id,c.text);},
   phUrl:el=>{const v=($('phUrl')&&$('phUrl').value||'').trim();if(v)setWeb(el.dataset.id,v);},
