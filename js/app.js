@@ -1,9 +1,9 @@
-import {S,setHooks,hist,trip,plan,planId,plansOf,trips,change,undo,touch,openTrip,closeTrip,createTrip,newScenario,useScenario,renameScenario,deleteScenario,deleteTrip,importTrip,newEmptyTrip,initFirebase,login,loginWithIdToken,logout,photoPut,fbReady,saveSettings,snapshotAll,restoreAll} from './store.js?v=11';
-import {CATS,CAT,DAYC,catOf,clone,esc,safeUrl,uid,toMin,fmt,dur,DOW,MON,dateOf,dlabel,isoOf,hasPt,hav,gmapsQ,parseCoords,nightOf,toOf,fromOf,drivePts,routeKey,routeOk,calc,stopTimes,statusOf,lvlColor,lvlIcon,budget,money,money2,dirUrl,newDay} from './core.js?v=11';
-import {wikiPhotos,bestWiki,bestFree,flickrPhotos,openversePhotos,gImagesUrl,cleanImgUrl,probeImg,shrink,readClip,SRCN} from './photos.js?v=11';
-import {G,hasKey,loadMaps,searchPlaces,placeById,placeCache,gallery,photoUrl,streetViews,mapsErr,computeRoute,decode,makeMap,marker,line,fit} from './gmaps.js?v=11';
-import {ask,aiReady} from './ai.js?v=11';
-import {APP_NAME,GOOGLE_CLIENT_ID} from './config.js?v=11';
+import {S,setHooks,hist,trip,plan,planId,plansOf,trips,change,undo,touch,openTrip,closeTrip,createTrip,newScenario,useScenario,renameScenario,deleteScenario,deleteTrip,importTrip,newEmptyTrip,initFirebase,login,loginWithIdToken,logout,photoPut,fbReady,saveSettings,snapshotAll,restoreAll} from './store.js?v=12';
+import {CATS,CAT,DAYC,catOf,clone,esc,safeUrl,uid,toMin,fmt,dur,DOW,MON,dateOf,dlabel,isoOf,hasPt,hav,gmapsQ,parseCoords,nightOf,toOf,fromOf,drivePts,routeKey,routeOk,calc,stopTimes,statusOf,lvlColor,lvlIcon,budget,money,money2,dirUrl,newDay} from './core.js?v=12';
+import {wikiPhotos,bestWiki,bestFree,flickrPhotos,openversePhotos,gImagesUrl,cleanImgUrl,probeImg,shrink,readClip,SRCN} from './photos.js?v=12';
+import {G,hasKey,loadMaps,searchPlaces,placeById,placeCache,gallery,photoUrl,streetViews,mapsErr,computeRoute,decode,makeMap,marker,line,fit} from './gmaps.js?v=12';
+import {ask,aiReady} from './ai.js?v=12';
+import {APP_NAME,GOOGLE_CLIENT_ID} from './config.js?v=12';
 const $=id=>document.getElementById(id);
 const U={screen:S.tripId?'trip':'home',view:'dia',day:0,mapDay:null,exp:{q:'',cat:'Miradores',res:[],busy:false,err:'',near:null},chat:[],aiBusy:false,steps:[],draft:'',sheet:null,rseg:'viaje',allPlaces:false};
 const MOB=()=>!matchMedia('(min-width:1000px)').matches;
@@ -181,15 +181,16 @@ function galHtml(o,list,title,sub,emoji){const g=list&&list.length?list:(o&&o.ph
   return '<div class="gwrap"><button class="ib x glass" data-act="closeSheet" aria-label="Cerrar" style="background:rgba(0,0,0,.35);color:#fff">✕</button>'+(g.length>1?'<span class="chip k cnt">'+g.length+' fotos ›</span>':'')+'<div class="gal">'+(g.length?g.map(x=>'<div class="g"><img src="'+esc(x.url)+'" alt="" loading="lazy" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover">'+(x.credit?'<span>Foto: '+esc(x.credit)+'</span>':'')+'</div>').join(''):'<div class="g ph-empty" style="'+bgOf(o)+'">'+(emoji||'📍')+'</div>')+'</div><div class="ttl"><div class="xs b" style="opacity:.85">'+esc(sub||'')+'</div><h2>'+esc(title)+'</h2></div></div>';}
 async function withGallery(o,draw){const cov=safeUrl(o&&o.photo),key=o&&o.id;const L={mp:[],fl:[],sv:[],wk:[],ov:[]};let pl;
   const base=cov?[{url:cov,credit:o.photoCredit||SRCN[o.photoSrc]||''}]:[];
-  const merged=()=>{const seen=new Set(),out=[];[...base,...L.mp,...L.fl,...L.sv,...L.wk,...L.ov].forEach(x=>{if(x&&x.url&&!seen.has(x.url)){seen.add(x.url);out.push(x);}});return out;};
+  const merged=()=>{const seen=new Set(),out=[];const add=(l,k)=>{let c=0;for(const x of l){if(out.length>=5||c>=k)break;if(x&&x.url&&!seen.has(x.url)){seen.add(x.url);out.push(x);c++;}}};
+    add(base,1);add(L.mp,2);add(L.fl,2);add(L.sv,1);add(L.wk,2);add(L.ov,2);add(L.fl,5);add(L.wk,5);add(L.mp,5);return out;};
   const live=()=>U.sheet&&U.sheet.id===key;draw(base);const up=()=>{if(live())draw(merged(),pl);};
   const cat=o&&o.cat||'',minor=/Servicio|Traslado|Descanso|Antojo|Comida/.test(cat),fk=S.settings.flickrKey;
   const jobs=[];
   if(!minor)jobs.push(wikiPhotos(o,12).then(l=>{L.wk=l.filter(x=>x.hit>0||(x.near!=null&&x.near<0.6));up();}).catch(()=>{}));
   if(!minor)jobs.push(openversePhotos(o,12).then(l=>{L.ov=l.filter(x=>x.hit>0).slice(0,6);up();}).catch(()=>{}));
   if(fk&&!/Traslado|Descanso/.test(cat))jobs.push(flickrPhotos(o,fk,12).then(l=>{L.fl=l.filter(x=>x.hit>0||(x.near!=null&&x.near<0.8)).slice(0,8);up();}).catch(()=>{}));
-  if(hasKey()&&hasPt(o)&&!/Traslado|Descanso/.test(cat))jobs.push(streetViews(o,2).then(l=>{L.sv=l;up();}).catch(()=>{}));
-  if(o&&o.placeId&&hasKey())jobs.push(placeById(o.placeId).then(p=>{pl=p;const skip=(!o.photoSrc||o.photoSrc==='maps')?(o.photoIdx||0):-1;L.mp=gallery(p,4,1200).filter((x,k)=>k!==skip);up();}).catch(()=>{}));
+  if(hasKey()&&hasPt(o)&&!/Traslado|Descanso/.test(cat))jobs.push(streetViews(o,1).then(l=>{L.sv=l;up();}).catch(()=>{}));
+  if(o&&o.placeId&&hasKey())jobs.push(placeById(o.placeId).then(p=>{pl=p;const skip=(!o.photoSrc||o.photoSrc==='maps')?(o.photoIdx||0):-1;L.mp=gallery(p,3,1200).filter((x,k)=>k!==skip);up();}).catch(()=>{}));
   await Promise.all(jobs);}
 function openStop(id){let f=findStop(id);if(!f)return;const draw=(g,p)=>{f=findStop(id);if(!f)return closeSheet();const {s,i,d,k}=f,t=T();
   let h=galHtml(s,g,s.n,'Día '+(i+1)+' · '+(s.cat||''),catOf(s)[0])+'<div class="sb">';
