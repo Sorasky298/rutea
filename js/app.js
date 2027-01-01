@@ -1,9 +1,9 @@
-import {S,setHooks,hist,trip,plan,planId,plansOf,trips,change,undo,touch,openTrip,closeTrip,createTrip,newScenario,useScenario,renameScenario,deleteScenario,deleteTrip,importTrip,newEmptyTrip,initFirebase,login,loginWithIdToken,logout,photoPut,fbReady,saveSettings,snapshotAll,restoreAll} from './store.js?v=19';
-import {CATS,CAT,DAYC,catOf,clone,esc,safeUrl,uid,toMin,fmt,dur,DOW,MON,dateOf,dlabel,isoOf,hasPt,hav,gmapsQ,parseCoords,migrateTrip,nightOf,toOf,fromOf,drivePts,routeKey,routeOk,calc,stopTimes,statusOf,lvlColor,lvlIcon,budget,money,money2,dirUrl,newDay} from './core.js?v=19';
-import {wikiPhotos,bestWiki,bestFree,flickrPhotos,openversePhotos,gImagesUrl,cleanImgUrl,probeImg,shrink,readClip,SRCN} from './photos.js?v=19';
-import {G,hasKey,loadMaps,searchPlaces,placeById,placeCache,gallery,photoUrl,streetViews,mapsErr,computeRoute,decode,makeMap,marker,line,fit} from './gmaps.js?v=19';
-import {ask,aiReady} from './ai.js?v=19';
-import {APP_NAME,GOOGLE_CLIENT_ID} from './config.js?v=19';
+import {S,setHooks,hist,trip,plan,planId,plansOf,trips,change,undo,touch,openTrip,closeTrip,createTrip,newScenario,useScenario,renameScenario,deleteScenario,deleteTrip,importTrip,newEmptyTrip,initFirebase,login,loginWithIdToken,logout,photoPut,fbReady,saveSettings,snapshotAll,restoreAll} from './store.js?v=20';
+import {CATS,CAT,DAYC,catOf,clone,esc,safeUrl,uid,toMin,fmt,dur,DOW,MON,dateOf,dlabel,isoOf,hasPt,hav,gmapsQ,parseCoords,migrateTrip,nightOf,toOf,fromOf,drivePts,routeKey,routeOk,calc,stopTimes,statusOf,lvlColor,lvlIcon,budget,money,money2,dirUrl,newDay} from './core.js?v=20';
+import {wikiPhotos,bestWiki,bestFree,flickrPhotos,openversePhotos,gImagesUrl,cleanImgUrl,probeImg,shrink,readClip,SRCN} from './photos.js?v=20';
+import {G,hasKey,loadMaps,searchPlaces,placeById,placeCache,gallery,photoUrl,streetViews,mapsErr,computeRoute,decode,makeMap,marker,line,fit} from './gmaps.js?v=20';
+import {ask,aiReady} from './ai.js?v=20';
+import {APP_NAME,GOOGLE_CLIENT_ID} from './config.js?v=20';
 const $=id=>document.getElementById(id);
 let mediaFail=false;const FBC={};
 const U={screen:S.tripId?'trip':'home',view:'dia',day:0,mapDay:null,exp:{q:'',cat:'Miradores',res:[],busy:false,err:'',near:null},chat:[],aiBusy:false,steps:[],draft:'',sheet:null,rseg:'viaje',allPlaces:false};
@@ -24,7 +24,7 @@ function render(o){o=o||{};theme();const y=window.scrollY;{const tt=S.tripId&&T(
   else{const t=T();U.day=Math.max(0,Math.min(U.day,t.days.length-1));$('nav').hidden=false;
     document.querySelectorAll('#nav [data-nav]').forEach(b=>b.setAttribute('aria-current',b.dataset.nav===U.view?'page':'false'));
     app.innerHTML=(U.view==='mapa'?'':topBar())+(U.view==='dia'?viewDay():U.view==='mapa'?viewMap():U.view==='explorar'?viewExplore():U.view==='resumen'?viewResumen():viewIA());}
-  placeMaps();gsiRender();setTimeout(wantFree,0);
+  placeMaps();gsiRender();setTimeout(wantFree,0);if(U.screen==='trip'&&U.view==='dia')setTimeout(loadWx,0);
   if(o.keep)window.scrollTo(0,y);
   if(o.toast)toast(o.toast,!!o.toast&&hist.length>0);
   if(U.view==='ia'&&U.screen==='trip'&&o.chat){const e=$('chatEnd');if(e)e.scrollIntoView({block:'end'});}
@@ -47,6 +47,7 @@ function viewDay(){const t=T(),i=U.day,c=calc(t,i),d=c.d,st=statusOf(t,c),tms=st
   h+='<section class="hero">'+(ph?img(ph):'')+'<div class="tp"><span class="chip k">Día '+(i+1)+' · '+dlabel(c.dt)+'</span>'+(hasKey()?'<span class="chip k">'+(c.real?'🛰️ Ruta Real':'⏳ Calculando')+'</span>':'')+'</div><div class="bt"><h2>'+esc(d.title)+'</h2><div class="ft">'+esc(c.from?c.from.n:'Sin salida')+' → '+esc(c.to?c.to.n:'Sin destino')+'</div><div class="kp"><label><div class="l">Salida</div><input type="time" data-ch="dayStart" value="'+esc(d.start)+'" aria-label="Hora de salida"></label><div><div class="l">Llegada</div><div class="v">'+fmt(c.arrive)+'</div></div><div><div class="l">Sol</div><div class="v">'+(c.ss!=null?fmt(c.ss):'—')+'</div></div><div><div class="l">'+(d.mode==='city'?'A Pie':Math.round(c.km)+' km')+'</div><div class="v">'+dur(c.drive)+'</div></div></div></div></section>';
   h+='<div class="sect"><div class="status '+st.lvl+'"><span>'+lvlIcon(st.lvl)+'</span><div>'+esc(st.msg)+(st.extra?'<span class="sub">'+esc(st.extra)+'</span>':'')+'</div></div>';
   const rp=[c.from].concat(c.sel.filter(hasPt)).concat([c.to]).filter(hasPt);
+  h+='<div id="wxSlot" class="wx"></div>';
   h+='<div class="row nw">'+(rp.length>1?'<a class="btn grn" style="flex:1" href="'+esc(dirUrl(drivePts(t,i)))+'" target="_blank" rel="noopener">🧭 Navegar</a>':'')+'<button class="btn acc" style="flex:1" data-act="aiDay">✦ Ajustar Con IA</button></div>';
   if(d.mode!=='city')h+='<div class="card row sp nw" style="padding:12px 14px"><div><b>'+(d.avoidTolls?'Sin Peajes':'Con Peajes')+'</b><div class="sm mut">'+(c.real&&!d.avoidTolls&&c.tollCost?'Peajes estimados '+money2(t,c.tollCost):d.avoidTolls?'Google evita autopistas de pago':'Ruta más rápida')+(d.tollAlt&&d.tollAlt.key===routeKey(t,i).replace(/^./,d.avoidTolls?'t':'n')?' · la otra opción: '+dur(d.tollAlt.min)+(d.tollAlt.toll?' · '+money2(t,d.tollAlt.toll):''):'')+'</div></div><div class="row nw">'+(hasKey()?'<button class="btn s out" data-act="cmpTolls">Comparar</button>':'')+sw(!d.avoidTolls,'data-act="tolls"','Usar peajes')+'</div></div>';
   if(d.note)h+='<div class="card sm" style="padding:12px 14px">📝 '+esc(d.note)+'</div>';
@@ -317,6 +318,27 @@ document.addEventListener('paste',e=>{if(!U.sheet||U.sheet.type!=='photos')retur
   const f=[...(cd.files||[])].find(x=>/^image\//.test(x.type));if(f){e.preventDefault();setUpload(id,f);return;}
   const t=cd.getData('text/plain');if(t&&(e.target.id!=='phUrl')&&/^https?:/i.test(t.trim())){e.preventDefault();setWeb(id,t);}});
 document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target&&(e.target.id==='phQ'||e.target.id==='phUrl')&&U.sheet&&U.sheet.type==='photos'){e.preventDefault();A[e.target.id==='phQ'?'phSearch':'phUrl']({dataset:{id:U.sheet.id}});}});
+/* ---------- Pronóstico en vivo del día (Open-Meteo, gratis, hasta 16 días) ---------- */
+const WX={};
+const wxIcon=c=>c===0?['☀️','Despejado']:c<=3?['⛅','Nubes']:c<=48?['🌫️','Niebla']:c<=57?['🌦️','Llovizna']:c<=67?['🌧️','Lluvia']:c<=77?['🌨️','Nieve']:c<=82?['🌧️','Chubascos']:c<=86?['🌨️','Chubascos de nieve']:['⛈️','Tormenta'];
+function wxPoints(t,i){const c=calc(t,i),pts=[];const add=(p,lbl)=>{if(!hasPt(p))return;if(pts.some(q=>hav(q,p)<4))return;pts.push({n:lbl||p.n,lat:+p.lat,lng:+p.lng});};
+  c.sel.filter(s=>s.star||['Naturaleza','Mirador','Caminata'].includes(s.cat)).forEach(s=>add(s));add(c.to,c.to&&c.to.n);c.sel.forEach(s=>add(s));return pts.slice(0,3);}
+async function loadWx(){const el=$('wxSlot');if(!el)return;const t=T(),i=U.day,c=calc(t,i),date=isoOf(c.dt),pts=wxPoints(t,i);if(!pts.length){el.innerHTML='';return;}
+  const today=new Date();today.setHours(0,0,0,0);const diff=Math.round((new Date(date+'T00:00:00')-today)/864e5);
+  if(diff<0){el.innerHTML='';return;}
+  if(diff>15){el.innerHTML='<div class="card sm mut" style="padding:10px 14px">🌦️ El pronóstico en vivo aparece 16 días antes.</div>';return;}
+  const key=date+'|'+pts.map(p=>p.lat.toFixed(2)+','+p.lng.toFixed(2)).join(';');
+  if(!WX[key]||Date.now()-WX[key].at>30*60e3){el.innerHTML='<div class="card sm mut" style="padding:10px 14px">🌦️ Cargando pronóstico…</div>';
+    try{const u='https://api.open-meteo.com/v1/forecast?latitude='+pts.map(p=>p.lat).join(',')+'&longitude='+pts.map(p=>p.lng).join(',')+'&daily=weather_code,temperature_2m_max,temperature_2m_min,snowfall_sum,precipitation_sum,wind_gusts_10m_max&hourly=snow_depth&timezone=Europe%2FParis&start_date='+date+'&end_date='+date;
+      const r=await fetch(u);let j=await r.json();if(!Array.isArray(j))j=[j];if(j[0]&&j[0].error)throw new Error(j[0].reason);WX[key]={at:Date.now(),j};}
+    catch(e){el.innerHTML='<div class="card sm mut" style="padding:10px 14px">🌦️ Sin pronóstico ahora (revisa tu conexión).</div>';return;}}
+  if($('wxSlot')!==el)return;const j=WX[key].j;
+  let h='<div class="card wxc"><div class="row sp"><b>🌦️ Pronóstico En Vivo · '+dlabel(c.dt)+'</b><span class="xs mut">Open-Meteo · se actualiza solo</span></div>';
+  pts.forEach((p,k)=>{const d=j[k]&&j[k].daily;if(!d)return;const code=d.weather_code[0],[ic,tx]=wxIcon(code),mx=d.temperature_2m_max[0],mn=d.temperature_2m_min[0],sn=+d.snowfall_sum[0]||0,g=+d.wind_gusts_10m_max[0]||0;
+    const sd=((j[k].hourly&&j[k].hourly.snow_depth)||[]).filter(x=>x!=null);const dep=sd.length?Math.round(Math.max(...sd)*100):0;const alt=Math.round(j[k].elevation||0);
+    const fl=[];if(g>=70)fl.push('<span class="chip r">💨 Ráfagas '+Math.round(g)+' km/h</span>');if(sn>=10)fl.push('<span class="chip r">⚠️ Nevada fuerte: cadenas</span>');else if(sn>0)fl.push('<span class="chip y">🌨️ '+sn.toFixed(0)+' cm nuevos</span>');if(dep>=5)fl.push('<span class="chip b">❄️ '+dep+' cm en el suelo</span>');if(mn<=-8)fl.push('<span class="chip b">🥶 '+Math.round(mn)+' °C</span>');
+    h+='<div class="wxr"><span class="wxi">'+ic+'</span><div style="flex:1;min-width:0"><div class="clip"><b>'+esc(p.n)+'</b> <span class="xs mut">'+alt+' m</span></div><div class="sm">'+tx+' · '+Math.round(mn)+'° / '+Math.round(mx)+'°</div>'+(fl.length?'<div class="row" style="gap:4px;margin-top:4px">'+fl.join('')+'</div>':'')+'</div></div>';});
+  el.innerHTML=h+'</div>';}
 /* ---------- Flechas para mover carruseles en la PC ---------- */
 const HSEL='.days,.rail,.mcards,.seg,.sugs,.gal,.phgrid.h';
 function arrows(){if(!matchMedia('(hover:hover) and (pointer:fine)').matches)return;

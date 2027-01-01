@@ -254,3 +254,8 @@ ul.do{margin:6px 0 0;padding-left:18px}
 /* Marca discreta */
 .ph .star{position:absolute;top:8px;right:8px;z-index:3;width:24px;height:24px;border-radius:50%;display:grid;place-items:center;background:rgba(0,0,0,.45);color:#f4c542;font-size:14px;line-height:1;text-shadow:0 0 6px rgba(244,197,66,.8)}
 .oc .ph .star{right:auto;left:8px}
+/* Pronóstico */
+.wxc{padding:12px 14px;display:flex;flex-direction:column;gap:10px}
+.wxr{display:flex;gap:12px;align-items:flex-start}
+.wxi{font-size:28px;line-height:1}
+.chip.r{background:#fde2df;color:#b3261e}.chip.b{background:#dbeafe;color:#1d4ed8}
