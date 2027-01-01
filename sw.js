@@ -1,5 +1,5 @@
 /* Service worker: app disponible sin señal y fotos de Google guardadas en el teléfono */
-const V='rutea-v18',SHELL=['./','index.html','css/app.css?v=18','js/app.js?v=18','js/core.js?v=18','js/store.js?v=18','js/gmaps.js?v=18','js/ai.js?v=18','js/config.js?v=18','js/photos.js?v=18','manifest.webmanifest','icons/icon-192.png'];
+const V='rutea-v19',SHELL=['./','index.html','css/app.css?v=19','js/app.js?v=19','js/core.js?v=19','js/store.js?v=19','js/gmaps.js?v=19','js/ai.js?v=19','js/config.js?v=19','js/photos.js?v=19','manifest.webmanifest','icons/icon-192.png'];
 self.addEventListener('install',e=>{e.waitUntil(caches.open(V).then(c=>c.addAll(SHELL)).then(()=>self.skipWaiting()));});
 self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(ks=>Promise.all(ks.filter(k=>k!==V&&k!=='rutea-img').map(k=>caches.delete(k)))).then(()=>self.clients.claim()));});
 self.addEventListener('fetch',e=>{const u=new URL(e.request.url);if(e.request.method!=='GET')return;

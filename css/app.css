@@ -251,3 +251,6 @@ ul.do{margin:6px 0 0;padding-left:18px}
 .step.big{display:inline-flex;align-items:center;gap:6px}
 .step.big button{min-width:52px;min-height:44px;border-radius:12px;border:0;background:var(--surface2);font-weight:700;cursor:pointer}
 .step.big input{min-height:44px;border-radius:12px;border:1px solid var(--line);background:var(--surface);padding:0 8px;font-weight:700;font-size:16px}
+/* Marca discreta */
+.ph .star{position:absolute;top:8px;right:8px;z-index:3;width:24px;height:24px;border-radius:50%;display:grid;place-items:center;background:rgba(0,0,0,.45);color:#f4c542;font-size:14px;line-height:1;text-shadow:0 0 6px rgba(244,197,66,.8)}
+.oc .ph .star{right:auto;left:8px}
